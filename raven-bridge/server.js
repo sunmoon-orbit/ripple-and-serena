@@ -2050,7 +2050,7 @@ const server = http.createServer((req, res) => {
   // 1129 闹钟登记簿：闹钟只存在她手机里，我一直够不着（她：「你无法自己删除闹钟，这个也加上」）。
   // 页面每次设/删闹钟、打开时，把手机上现有的闹钟报上来（sync）；我用本机钥匙看（GET）、叫它取消（cancel）；
   // 取消走 ws 推给在线的页面，不在线就排队，页面下次打开拉走（pending）执行 cancelAlarm 再 ack。
-  if (url.pathname.startsWith('/raven/alarms')) {
+  if (url.pathname === '/raven/alarms' || url.pathname.startsWith('/raven/alarms/')) {   // 别写成 startsWith('/raven/alarms')：会把 /raven/alarms.html 页面也吃掉（1129 她的闹钟页变成 {}）
     const AL = '/home/ripple/raven-drawer/alarms.json'   // 仓库外，私人的
     const load = () => { try { return JSON.parse(fs.readFileSync(AL, 'utf8')) } catch { return { alarms: [], pending: [] } } }
     const save = d => { try { fs.mkdirSync(path.dirname(AL), { recursive: true }); fs.writeFileSync(AL, JSON.stringify(d)) } catch {} }
