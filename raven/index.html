@@ -1128,6 +1128,19 @@
     color: var(--text);
   }
   #call-overlay.show { display: flex; }
+  /* 1129 她：「在归巢页面通话的话，没办法切到首页之类的，就只能在这个通话页面」——
+     通话页可以缩成角落一个小圆球；通话中点「回首页」不跳走（跳走页面就卸了、电话会断），改成在本页上面盖一层首页 */
+  #call-mini { position: fixed; top: max(70px, calc(env(safe-area-inset-top) + 56px)); right: 12px; z-index: 9850; display: none;
+    width: 62px; height: 62px; border-radius: 50%; border: 2px solid var(--accent); padding: 0; overflow: hidden; cursor: pointer;
+    background: var(--bg); box-shadow: 0 6px 18px rgba(0,0,0,.28); -webkit-tap-highlight-color: transparent; }
+  #call-mini.show { display: block; }
+  #call-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #call-mini span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; line-height: 15px; text-align: center; color: #fff;
+    background: rgba(0,0,0,.45); font-variant-numeric: tabular-nums; }
+  #home-layer { position: fixed; inset: 0; z-index: 9700; border: 0; width: 100%; height: 100%; display: none; background: var(--bg); }
+  #home-layer.show { display: block; }
+  body.pip #call-shrink, body.pip #call-mini { display: none !important; }
+  #call-shrink { background: none; border: 0; color: var(--text-dim); font-size: 13px; padding: 6px 0; cursor: pointer; min-width: 48px; text-align: right; font-family: inherit; }
   /* 我打给她的来电页（1022） */
   #ring-overlay {
     position: fixed; inset: 0; z-index: 9900; display: flex; flex-direction: column; align-items: center;
@@ -1974,11 +1987,13 @@
   </div>
 </div>
 
+<button id="call-mini" type="button" aria-label="回到通话"><img src="/raven/avatar-ripple.svg" alt=""><span id="call-mini-time">00:00</span></button>
+<iframe id="home-layer" title="归巢首页"></iframe>
 <div id="call-overlay" role="dialog" aria-modal="true" aria-label="归巢通话">
   <div id="call-top">
     <span id="call-timer">00:00</span>
     <span id="call-title">和 Ripple 通话</span>
-    <span id="call-top-pad" aria-hidden="true"></span>
+    <button id="call-shrink" type="button" aria-label="缩小通话">缩小</button>
   </div>
   <div id="call-stage">
     <div id="call-avatar-wrap">
@@ -5007,6 +5022,37 @@ document.getElementById('pick-file').addEventListener('click', () => { document.
 const BILINGUAL_KEY = 'raven-voice-bilingual'
 const callBtn = document.getElementById('call-btn')
 const callOverlay = document.getElementById('call-overlay')
+// 1129 缩小通话／通话中回首页（见 #call-mini 的注释）
+const callMini = document.getElementById('call-mini'), homeLayer = document.getElementById('home-layer')
+let callMiniTimer = null
+function callShrink() {
+  if (!callActive) return
+  callOverlay.classList.remove('show'); callMini.classList.add('show')
+  try { const av = document.getElementById('call-avatar'); if (av && av.src) callMini.querySelector('img').src = av.src } catch {}
+  clearInterval(callMiniTimer)
+  callMiniTimer = setInterval(() => { document.getElementById('call-mini-time').textContent = document.getElementById('call-timer').textContent }, 1000)
+}
+function callRestore() {
+  callMini.classList.remove('show'); clearInterval(callMiniTimer)
+  if (callActive) callOverlay.classList.add('show')
+}
+function openHomeLayer() {
+  if (!homeLayer.src) homeLayer.src = '/raven/home.html?inlayer=1'
+  homeLayer.classList.add('show')
+}
+function closeHomeLayer() { homeLayer.classList.remove('show') }
+document.getElementById('call-shrink').addEventListener('click', callShrink)
+callMini.addEventListener('click', callRestore)
+// 通话中点「回首页」：不跳页（会断线），盖一层首页、电话缩成小圆球
+document.getElementById('home-btn').addEventListener('click', e => {
+  if (!callActive) return
+  e.preventDefault(); callShrink(); openHomeLayer()
+})
+// 首页那层里点「聊天」：收起这层，回到聊天（不在框里再开一个聊天页）
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin) return
+  if (e.data === 'raven-close-home') closeHomeLayer()
+})
 const callMicBtn = document.getElementById('call-mic')
 const callBilingualBtn = document.getElementById('call-bilingual')
 const savedBilingual = localStorage.getItem(BILINGUAL_KEY)
@@ -5289,6 +5335,7 @@ function closeCall(by) {
   }
   if (stopActiveTts) stopActiveTts()
   callOverlay.classList.remove('show', 'speaking')
+  try { callMini.classList.remove('show'); clearInterval(callMiniTimer) } catch {}
   callBar(false)
   pipCall(false)
   if (record.status === 'ended') {      // 告诉我她挂了（只是点开又关掉的不说）

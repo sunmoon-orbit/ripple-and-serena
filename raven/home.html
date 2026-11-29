@@ -1698,5 +1698,15 @@ document.getElementById('wall-file').onchange = (ev) => {
 applyWall()
 </script>
 <script src="splash.js?v=20260929d"></script>
+<script>
+// 1129：通话中从聊天页「回首页」时，首页是盖在聊天页上面的一层（inlayer=1）。这时点「聊天」别在框里再开一个聊天页，收起这层就回去了
+if (/[?&]inlayer=1/.test(location.search) && window.parent !== window) {
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href="/raven/"], a[href="/raven/index.html"]')
+    if (!a) return
+    e.preventDefault(); window.parent.postMessage('raven-close-home', location.origin)
+  }, true)
+}
+</script>
 </body>
 </html>
