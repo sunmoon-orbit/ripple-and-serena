@@ -2707,6 +2707,19 @@ document.addEventListener('click', async (e) => {
   if (t && !card.classList.contains('rv-music-mine')) rvSavePick(t, decodeURIComponent(card.dataset.reason || ''))   // 她点给我的不进「涟言点的歌」
 })
 
+// 1129 她：「我们可以直接用我们自己的点歌」。我发 POST /raven/music-cmd，页面收到就放；放过的记进「涟言点的歌」。
+// 注意：浏览器没手势时可能拦自动播放，壳里的 WebView 多半放行，网页版可能不行——放不出来会在听歌条里看到暂停态。
+async function rvHandleMusicCmd(msg) {
+  try {
+    if (msg.action === 'pause') { if (rvAudio) rvAudio.pause(); return }
+    if (msg.action === 'resume') { if (rvAudio) rvAudio.play().catch(() => {}); return }
+    if (msg.action === 'stop') { rvStop(); return }
+    const name = String(msg.name || '').trim(), artist = String(msg.artist || '').trim()
+    if (!name) return
+    const t = await rvSetQueue([{ name, artist }], 0)
+    if (t) rvSavePick(t, String(msg.reason || '').slice(0, 120))
+  } catch {}
+}
 // ── 听歌面板 ──
 const rvRoom = { tab: 'search', picks: [], hers: [], playlists: [], songs: [], results: [], addingTo: null, loaded: false }
 function rvOpenRoom() {
@@ -3058,6 +3071,8 @@ function connect() {
       else if (msg.type === 'reaction') { const before = reactionsCache[msg.key]; paintReaction(msg.key, msg.reactions); reactionNotice(msg.key, before, msg.reactions) }
       else if (msg.type === 'call-hangup') { if (callActive) closeCall('ai') }
       else if (msg.type === 'alarm-cancel') { applyPendingAlarmCancels() }
+      // 1129 通话里我直接放歌（借 29-Cu/phone-music 的思路，但走我们自己的歌单／播放器）：桥把我的指令推过来，页面照点歌卡那样放
+      else if (msg.type === 'music-cmd') { rvHandleMusicCmd(msg) }
       else if (msg.type === 'reply') {
         // 有 id 的回复不管是不是补发，见过就不再画（兜底：万一又有两条连接同时收）
         // 1106 回放队列不再清空，补发的可能是好几轮以前的：在最近的历史里按原时间戳（或同文同十分钟内）找，画过就跳过

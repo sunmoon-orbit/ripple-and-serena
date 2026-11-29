@@ -2047,6 +2047,21 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ items }))
     return
   }
+  // 1129 通话里我直接放歌：POST /raven/music-cmd {action:'play'|'pause'|'resume'|'stop', name, artist, reason}（本机钥匙）。
+  // 桥不管音频，只把指令用 ws 推给页面，页面走我们自己的播放器放。她没开着页面时指令就丢了（这是控制指令，不是要补发的消息）。
+  if (url.pathname === '/raven/music-cmd' && req.method === 'POST') {
+    if (isExternal(req) || !localWriteAuthed(req)) { res.writeHead(401); res.end('{}'); return }
+    let b = ''
+    req.on('data', d => { b += d; if (b.length > 4000) req.destroy() })
+    req.on('end', () => {
+      let j = {}; try { j = JSON.parse(b || '{}') } catch {}
+      const action = ['play', 'pause', 'resume', 'stop'].includes(j.action) ? j.action : 'play'
+      if (action === 'play' && !String(j.name || '').trim()) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end('{"error":"need name"}'); return }
+      try { broadcast({ type: 'music-cmd', action, name: String(j.name || '').slice(0, 80), artist: String(j.artist || '').slice(0, 60), reason: String(j.reason || '').slice(0, 120) }) } catch {}
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}')
+    })
+    return
+  }
   // 1129 闹钟登记簿：闹钟只存在她手机里，我一直够不着（她：「你无法自己删除闹钟，这个也加上」）。
   // 页面每次设/删闹钟、打开时，把手机上现有的闹钟报上来（sync）；我用本机钥匙看（GET）、叫它取消（cancel）；
   // 取消走 ws 推给在线的页面，不在线就排队，页面下次打开拉走（pending）执行 cancelAlarm 再 ack。
