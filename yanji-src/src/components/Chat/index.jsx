@@ -246,6 +246,15 @@ const MID_STREAM_CUT_RE = /network ?error|failed to fetch|load failed|connection
 const BILINGUAL_NOTE = '[双语通话模式：现在是语音通话，请直接用口语化、自然的英文回复她（你的声音说英文更好听），保持简短（2-4 句）；然后另起一行，用 [译:这里放中文翻译] 在末尾附上这段话的完整中文翻译。方括号里只放翻译文本，不要嵌套贴图、点歌等其他标签。]'
 
 
+// 1129：中转站的模型名常带渠道前缀（「自部署-0.04…-claude-opus-4-6」「openai/gpt-5.1」），顶栏只显示认得出的模型那段；全名点标题看
+function shortModelName(name) {
+  const s = String(name || '')
+  const m = s.match(/(claude|gpt|o[1-9]|gemini|deepseek|qwen|glm|kimi|grok|llama|mistral|minimax|doubao|moonshot)[\w.:-]*/i)
+  if (m && m.index > 0) return s.slice(m.index)
+  const slash = s.lastIndexOf('/')
+  return slash >= 0 && slash < s.length - 1 ? s.slice(slash + 1) : s
+}
+
 export default function Chat() {
   const confirmAction = useThemedConfirm()
   // 不能订阅整个 store：草稿每敲一个字、流式回复每来一个 chunk 都会改 store。
@@ -320,6 +329,7 @@ export default function Chat() {
   const [photoAlbumOpen, setPhotoAlbumOpen] = useState(false)
   const [favoritesOpen, setFavoritesOpen] = useState(false)
   const [modelPanelOpen, setModelPanelOpen] = useState(false)
+  const [headFull, setHeadFull] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [status, setStatus] = useState('')
   const [pendingImages, setPendingImages] = useState([])
@@ -1878,16 +1888,23 @@ export default function Chat() {
             </svg>
           </button>
           <div className="topbar-info">
-            <span className="topbar-title">{activeChat?.title || '新对话'}</span>
+            {/* 1129 她：窗口名起长了、中转站模型名带渠道前缀，顶栏都看不全。点标题弹出全名；模型名只显示认得出的那段 */}
+            <span className="topbar-title" onClick={() => setHeadFull(v => !v)} style={{ cursor: 'pointer' }}>{activeChat?.title || '新对话'}</span>
             {activeConn && (
               <button className="topbar-model-btn" onClick={() => setModelPanelOpen(true)}>
-                <span className="topbar-model-name">{currentModel || activeConn.name}</span>
+                <span className="topbar-model-name">{shortModelName(currentModel || activeConn.name)}</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 4, flexShrink: 0 }}>
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
             )}
           </div>
+          {headFull && (
+            <div className="topbar-full" onClick={() => setHeadFull(false)}>
+              <div className="topbar-full-title">{activeChat?.title || '新对话'}</div>
+              {activeConn && <div className="topbar-full-model">{currentModel || activeConn.name}</div>}
+            </div>
+          )}
           <button
             className="topbar-btn"
             onClick={() => setPhotoAlbumOpen(true)}

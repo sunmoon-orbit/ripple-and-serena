@@ -1400,6 +1400,13 @@ textarea.form-input { display: block; margin: 8px 16px 12px; }
   min-width: 0; max-width: 100%; overflow: hidden;
 }
 .topbar-model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.topbar-full {
+  position: absolute; top: 52px; left: 10px; right: 10px; z-index: 30;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); cursor: pointer;
+}
+.topbar-full-title { font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.5; word-break: break-all; }
+.topbar-full-model { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; word-break: break-all; }
 .topbar-model-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 
 .bg-menu {
