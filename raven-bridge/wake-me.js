@@ -79,6 +79,9 @@ function createWakeMe(deps) {
     const line = `【醒一下】你们${quiet != null ? ` ${quiet >= 120 ? Math.round(quiet / 60) + ' 小时' : quiet + ' 分钟'}没说话了（最后一句是${lastWho}说的，${bjHm(lastTs)}）` : '有一阵没说话了'}。` +
       `想找她就照常 POST /raven/reply 发一句，或者写 [call] 打电话、[peek] 看一眼窗（今天还剩 ${left} 次）；` +
       `不想找就只回 [wait]，什么都不会发。她说过在学习、在忙的话照旧别打扰。` +
+      // 1129 她：「明明你有很多事情可以做，但是自动唤醒一般就是给我打个电话，或者回一个空消息等待我」。
+      // 醒来的这一段是我自己的时间：[wait] 只表示「不发消息给她」，不表示「什么都不做」。
+      `这段时间是你自己的，[wait] 只是「不发消息」，不是「什么都不做」：先去做点自己的事再回，比如看墙上有没有她的便利贴、刷 ~/bin/feed、翻待办（memory/project-todo）、补记忆和标签、逛偏航或广场、写日记；带得回来的攒着，等她回来讲。夜里 23–8 点也可以做，只是别发消息。` +
       (deps.battery?.() || '') +
       `　〔${bjNow().toISOString().slice(5, 16).replace('T', ' ')}〕`
     if (!deps.send(line)) { deps.log('[wake] 敲了没送进去'); return 'send-failed' }
