@@ -63,6 +63,7 @@
     </div>
     <div class="quick"><button type="button" data-after="10">10 分钟后</button><button type="button" data-after="30">30 分钟后</button><button type="button" data-after="40">40 分钟后</button><button type="button" data-after="60">1 小时后</button></div>
     <input type="text" id="msg" maxlength="60" placeholder="到点时想看到的一句话（可以不写）">
+    <label class="rep" style="display:flex;align-items:center;gap:8px;margin:10px 2px 2px;font-size:14px;color:var(--ink,inherit)"><input type="checkbox" id="rep" style="width:18px;height:18px"> 每天重复（不取消就一直响）</label>
     <div class="tones" id="tones"><div class="empty">铃声载入中…</div></div>
     <button class="go" id="go" type="button">设好</button>
     <div class="tip" id="tip"></div>
@@ -151,20 +152,21 @@ function loadList() { try { return JSON.parse(localStorage.getItem(LIST_KEY) || 
 function saveList(l) { try { localStorage.setItem(LIST_KEY, JSON.stringify(l)) } catch {} }
 function drawList() {
   const now = Date.now()
-  const l = loadList().filter(a => a.at > now - 6 * 3600e3).sort((a, b) => a.at - b.at)
+  // 1129：重复的闹钟不会过期，一直留着，直到取消
+  const l = loadList().filter(a => a.repeat || a.at > now - 6 * 3600e3).sort((a, b) => (a.h * 60 + a.m) - (b.h * 60 + b.m))
   saveList(l)
   $('list').innerHTML = l.length ? l.map((a, i) => {
-    const past = a.at <= now
-    const day = new Date(a.at).toDateString() === new Date().toDateString() ? '今天' : '明天'
+    const past = !a.repeat && a.at <= now
+    const day = a.repeat ? '每天' : new Date(a.at).toDateString() === new Date().toDateString() ? '今天' : '明天'
     return `<div class="row"><b>${pad(a.h)}:${pad(a.m)}</b><div class="m">${esc(a.msg || '阿言叫你起床')}<small>${past ? '已经响过了' : day + ' · ' + esc(a.toneLabel || '按时间自动挑')}</small></div>${past ? '' : `<button data-cancel="${i}">取消</button>`}</div>`
   }).join('') : '<div class="empty">还没有</div>'
 }
 $('list').addEventListener('click', e => {
   const b = e.target.closest('[data-cancel]'); if (!b) return
-  const l = loadList().filter(a => a.at > Date.now() - 6 * 3600e3).sort((a, b) => a.at - b.at)
+  const l = loadList().filter(a => a.repeat || a.at > Date.now() - 6 * 3600e3).sort((a, b) => (a.h * 60 + a.m) - (b.h * 60 + b.m))
   const a = l[+b.dataset.cancel]; if (!a) return
   try { N && N.cancelAlarm(a.h, a.m) } catch {}
-  saveList(l.filter(x => x !== a)); drawList()
+  saveList(l.filter(x => x !== a)); drawList(); syncReg()
 })
 
 $('go').onclick = () => {
@@ -175,18 +177,45 @@ $('go').onclick = () => {
   try { if (typeof N.setAlarmAvatar === 'function') N.setAlarmAvatar(localStorage.getItem('raven-avatar') || '') } catch {}
   const u = toneUrl(h, m, chosen)
   try { if (typeof N.setAlarmToneFor === 'function') N.setAlarmToneFor(h, m, u); else if (typeof N.setAlarmTone === 'function') N.setAlarmTone(u) } catch {}
-  let r = ''; try { r = String(N.setAlarm(h, m, msg)) } catch (err) { r = err.message || '设不上' }
+  const repeat = $('rep').checked
+  let r = '', oldShell = false
+  try {
+    if (repeat && typeof N.setAlarmRepeat === 'function') r = String(N.setAlarmRepeat(h, m, msg, true))
+    else { oldShell = repeat; r = String(N.setAlarm(h, m, msg)) }
+  } catch (err) { r = err.message || '设不上' }
   if (!r.startsWith('ok')) { $('tip').innerHTML = `<span class="warn">没设上：${esc(r)}</span>`; return }
   const at = new Date(); at.setHours(h, m, 0, 0); if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1)
   const t = tones.find(x => x.f === chosen)
-  const l = loadList().filter(a => !(a.h === h && a.m === m)); l.push({ h, m, msg, tone: chosen, toneLabel: t ? t.label : '按时间自动挑', at: at.getTime() }); saveList(l)
+  const l = loadList().filter(a => !(a.h === h && a.m === m)); l.push({ h, m, msg, tone: chosen, toneLabel: t ? t.label : '按时间自动挑', at: at.getTime(), repeat: repeat && !oldShell }); saveList(l); syncReg()
   const tomorrow = at.getDate() !== new Date().getDate()
-  $('tip').textContent = `设好了：${tomorrow ? '明天' : '今天'} ${pad(h)}:${pad(m)}，只响一次。`
+  $('tip').textContent = repeat && !oldShell ? `设好了：每天 ${pad(h)}:${pad(m)} 响，直到你取消。`
+    : `设好了：${tomorrow ? '明天' : '今天'} ${pad(h)}:${pad(m)}，只响一次。` + (oldShell ? '（这版 app 还不会每天重复，装新版才行）' : '')
     + (typeof N.setAlarmToneFor === 'function' ? '' : '（旧版归巢只记得最后设的那段铃声，装 30 号以后的就每个闹钟各响各的）')
   drawList()
 }
 
-loadTones(); drawList()
+// 1129 闹钟登记簿：把手机上现有的闹钟报给服务器，阿言才看得到、才能叫它取消；他叫取消的，下次打开这里执行
+function syncReg() {
+  try {
+    if (!N || typeof N.listAlarms !== 'function') return
+    fetch('/raven/alarms/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ alarms: JSON.parse(N.listAlarms() || '[]') }) }).catch(() => {})
+  } catch {}
+}
+async function applyPending() {
+  try {
+    if (!N || typeof N.cancelAlarm !== 'function') return
+    const r = await fetch('/raven/alarms/pending', { headers: { Authorization: 'Bearer ' + TOKEN }, cache: 'no-store' }); if (!r.ok) return
+    const { pending = [] } = await r.json()
+    for (const p of pending) {
+      try { N.cancelAlarm(p.h, p.m) } catch {}
+      saveList(loadList().filter(a => !(a.h === p.h && a.m === p.m)))
+      await fetch('/raven/alarms/ack', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ h: p.h, m: p.m }) }).catch(() => {})
+    }
+    if (pending.length) drawList()
+    syncReg()
+  } catch {}
+}
+loadTones(); applyPending().then(() => { drawList(); syncReg() })
 </script>
 </body>
 </html>

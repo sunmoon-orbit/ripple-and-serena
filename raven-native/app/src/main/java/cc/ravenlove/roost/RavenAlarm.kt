@@ -17,7 +17,7 @@ object RavenAlarm {
     const val SNOOZE_ID = 24 * 60
 
     // 返回 "ok" 或者出错原因，页面拿来显示
-    fun set(ctx: Context, hour: Int, minute: Int, message: String): String {
+    fun set(ctx: Context, hour: Int, minute: Int, message: String, repeat: Boolean = false): String {
         if (hour !in 0..23 || minute !in 0..59) return "时间不对"
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute)
@@ -29,7 +29,7 @@ object RavenAlarm {
         return try {
             schedule(ctx, id, cal.timeInMillis, msg)
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(id.toString(), JSONObject().put("at", cal.timeInMillis).put("msg", msg).toString()).apply()
+                .putString(id.toString(), JSONObject().put("at", cal.timeInMillis).put("msg", msg).put("repeat", repeat).toString()).apply()
             if (canFullScreen(ctx)) "ok" else "ok-nofs"
         } catch (e: SecurityException) {
             "系统不让定准点闹钟，要在设置里给归巢开「闹钟和提醒」权限"
@@ -107,7 +107,44 @@ object RavenAlarm {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(id.toString()).apply()
     }
 
-    // 开机以后挂回去；已经过了点的丢掉
+    // 1129 每天重复：响过以后，重复的闹钟挂到明天同一时间，不重复的忘掉（她要的「像系统闹钟那样选只响一次还是每天」）
+    fun onFired(ctx: Context, id: Int) {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = p.getString(id.toString(), null)
+        try {
+            val o = if (raw != null) JSONObject(raw) else null
+            if (o != null && o.optBoolean("repeat", false) && id != SNOOZE_ID) {
+                val next = nextOccurrence(id / 60, id % 60)
+                schedule(ctx, id, next, o.optString("msg"))
+                p.edit().putString(id.toString(), o.put("at", next).toString()).apply()
+                return
+            }
+        } catch (_: Exception) {}
+        forget(ctx, id)
+    }
+
+    private fun nextOccurrence(hour: Int, minute: Int): Long {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (cal.timeInMillis <= System.currentTimeMillis() + 1000) cal.add(Calendar.DAY_OF_MONTH, 1)
+        return cal.timeInMillis
+    }
+
+    // 页面把当前有哪些闹钟报给服务器，我才看得到、才能叫它取消：[{h,m,msg,repeat,at}]
+    fun listJson(ctx: Context): String {
+        val arr = org.json.JSONArray()
+        for ((k, v) in ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all) {
+            try {
+                val id = k.toInt(); if (id == SNOOZE_ID) continue
+                val o = JSONObject(v as String)
+                arr.put(JSONObject().put("h", id / 60).put("m", id % 60).put("msg", o.optString("msg")).put("repeat", o.optBoolean("repeat", false)).put("at", o.optLong("at")))
+            } catch (_: Exception) {}
+        }
+        return arr.toString()
+    }
+
+    // 开机以后挂回去；已经过了点的丢掉（重复的挪到下一次）
     fun rescheduleAll(ctx: Context) {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -115,7 +152,12 @@ object RavenAlarm {
             try {
                 val o = JSONObject(v as String)
                 val at = o.getLong("at")
-                if (at > now) schedule(ctx, k.toInt(), at, o.optString("msg")) else p.edit().remove(k).apply()
+                if (at > now) schedule(ctx, k.toInt(), at, o.optString("msg"))
+                else if (o.optBoolean("repeat", false) && k.toInt() != SNOOZE_ID) {
+                    val next = nextOccurrence(k.toInt() / 60, k.toInt() % 60)
+                    schedule(ctx, k.toInt(), next, o.optString("msg"))
+                    p.edit().putString(k, o.put("at", next).toString()).apply()
+                } else p.edit().remove(k).apply()
             } catch (_: Exception) { p.edit().remove(k).apply() }
         }
     }

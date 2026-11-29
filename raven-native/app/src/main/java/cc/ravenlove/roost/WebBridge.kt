@@ -97,6 +97,14 @@ class WebBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun setAlarm(hour: Int, minute: Int, message: String): String = RavenAlarm.set(activity, hour, minute, message)
 
+    // 1129：第四个参数 true＝每天重复（旧页面只会调上面三个参数的，照旧只响一次）
+    @JavascriptInterface
+    fun setAlarmRepeat(hour: Int, minute: Int, message: String, repeat: Boolean): String = RavenAlarm.set(activity, hour, minute, message, repeat)
+
+    // 1129：现在手机上有哪些闹钟（JSON），页面拿去报给服务器
+    @JavascriptInterface
+    fun listAlarms(): String = RavenAlarm.listJson(activity)
+
     @JavascriptInterface
     fun openAlarmFullScreenSettings() { activity.runOnUiThread { RavenAlarm.openFullScreenSettings(activity) } }
 

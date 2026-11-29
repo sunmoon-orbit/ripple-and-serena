@@ -2047,6 +2047,51 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ items }))
     return
   }
+  // 1129 闹钟登记簿：闹钟只存在她手机里，我一直够不着（她：「你无法自己删除闹钟，这个也加上」）。
+  // 页面每次设/删闹钟、打开时，把手机上现有的闹钟报上来（sync）；我用本机钥匙看（GET）、叫它取消（cancel）；
+  // 取消走 ws 推给在线的页面，不在线就排队，页面下次打开拉走（pending）执行 cancelAlarm 再 ack。
+  if (url.pathname.startsWith('/raven/alarms')) {
+    const AL = '/home/ripple/raven-drawer/alarms.json'   // 仓库外，私人的
+    const load = () => { try { return JSON.parse(fs.readFileSync(AL, 'utf8')) } catch { return { alarms: [], pending: [] } } }
+    const save = d => { try { fs.mkdirSync(path.dirname(AL), { recursive: true }); fs.writeFileSync(AL, JSON.stringify(d)) } catch {} }
+    const json = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) }
+    const body = cb => { let b = ''; req.on('data', d => { b += d; if (b.length > 20000) req.destroy() }); req.on('end', () => { let j = {}; try { j = JSON.parse(b || '{}') } catch {} cb(j) }) }
+    const ext = isExternal(req)
+    if (url.pathname === '/raven/alarms' && req.method === 'GET') {   // 我看：本机钥匙
+      if (ext || !localWriteAuthed(req)) return json(401, {})
+      const d = load(); return json(200, { alarms: d.alarms, pending: d.pending })
+    }
+    if (url.pathname === '/raven/alarms/cancel' && req.method === 'POST') {   // 我叫它取消：本机钥匙
+      if (ext || !localWriteAuthed(req)) return json(401, {})
+      return body(j => {
+        const h = Number(j.h), m = Number(j.m)
+        if (!(h >= 0 && h < 24 && m >= 0 && m < 60)) return json(400, { error: 'bad time' })
+        const d = load()
+        if (!d.pending.some(x => x.h === h && x.m === m)) d.pending.push({ h, m, at: Date.now() })
+        d.alarms = d.alarms.filter(a => !(a.h === h && a.m === m))
+        save(d); try { broadcast({ type: 'alarm-cancel', h, m }) } catch {}
+        json(200, { ok: true, queued: true })
+      })
+    }
+    if (!externalAuthed(req, url)) return json(401, {})
+    if (url.pathname === '/raven/alarms/sync' && req.method === 'POST') {   // 页面报现有闹钟
+      return body(j => {
+        const d = load()
+        const list = Array.isArray(j.alarms) ? j.alarms.slice(0, 50).map(a => ({ h: Number(a.h), m: Number(a.m), msg: String(a.msg || '').slice(0, 60), repeat: !!a.repeat, at: Number(a.at) || 0 })).filter(a => a.h >= 0 && a.h < 24 && a.m >= 0 && a.m < 60) : []
+        // 报上来的和排队取消的冲突时，以取消为准（页面还没来得及执行）
+        d.alarms = list.filter(a => !d.pending.some(x => x.h === a.h && x.m === a.m))
+        save(d); json(200, { ok: true, pending: d.pending })
+      })
+    }
+    if (url.pathname === '/raven/alarms/pending' && req.method === 'GET') return json(200, { pending: load().pending })
+    if (url.pathname === '/raven/alarms/ack' && req.method === 'POST') {
+      return body(j => {
+        const d = load(); const h = Number(j.h), m = Number(j.m)
+        d.pending = d.pending.filter(x => !(x.h === h && x.m === m)); save(d); json(200, { ok: true })
+      })
+    }
+    return json(404, {})
+  }
   // 1125 她问「每天早上起来刮的那个票在哪看啊？好像只有你能看到吗？」——只读：最近刮的票＋手里还没用的
   if (url.pathname === '/raven/wake-tickets' && req.method === 'GET') {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
