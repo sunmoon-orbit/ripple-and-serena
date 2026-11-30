@@ -324,6 +324,14 @@ export async function createBookAnnotation(config, bookId, body) {
   })
 }
 
+// 1130：改划线（批注文字 / 颜色 / 范围），她说「改比删安全」
+export async function updateBookAnnotation(config, annoId, patch) {
+  const { baseUrl, apiToken } = config
+  return request(baseUrl, `/books/annotations/${annoId}`, {
+    method: 'PATCH', headers: headers(apiToken), body: JSON.stringify(patch),
+  })
+}
+
 export async function deleteBookAnnotation(config, annoId) {
   const { baseUrl, apiToken } = config
   return request(baseUrl, `/books/annotations/${annoId}`, { method: 'DELETE', headers: headers(apiToken) })

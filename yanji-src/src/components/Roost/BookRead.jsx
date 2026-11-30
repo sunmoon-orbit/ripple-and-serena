@@ -3,7 +3,7 @@ import { useStore } from '../../store'
 import { showToast } from '../Toast'
 import {
   fetchBooks, fetchBook, fetchBookChapter, createBook, appendBookChapters,
-  deleteBook, createBookAnnotation, deleteBookAnnotation, saveBookBookmark, fetchBookEchoes, markBookEchoesSeen, starBookAnnotation, fetchStarredAnnotations,
+  deleteBook, createBookAnnotation, deleteBookAnnotation, updateBookAnnotation, saveBookBookmark, fetchBookEchoes, markBookEchoesSeen, starBookAnnotation, fetchStarredAnnotations,
   sendReadingHeartbeat, fetchBookChat, createBookChatMessage, stampBook, unstampBook,
   fetchReadingActivity, fetchBookCover, saveBookCover, saveBookMeta, saveBookShelf, saveBookChapterAlt,
 } from '../../api/moonMemory'
@@ -174,6 +174,9 @@ export default function BookRead({ onClose }) {
   const [pending, setPending] = useState(null)  // 选中待批注 {start,end,quote}
   const [composing, setComposing] = useState(false)
   const [annoColor, setAnnoColor] = useState('yellow')
+  // 1130 她：划错了（选区莫名拉了好几页），想改范围和批注，误删了就找不回那一句在哪
+  const [editAnno, setEditAnno] = useState(null)   // {id, note, color, quote}
+  const [reRange, setReRange] = useState(null)     // 正在给哪条重选范围：{id, quote}
   const [annoNote, setAnnoNote] = useState('')
   const [annoSaving, setAnnoSaving] = useState(false)
   const [annoAuthor, setAnnoAuthor] = useState('阿颖')
@@ -662,6 +665,8 @@ export default function BookRead({ onClose }) {
   const annoBusy = useRef(false)
   async function submitAnno() {
     if (!pending || annoBusy.current) return
+    // 1130：她只点了中间一小句，结果前后好几页都被划上了。选得特别长先问一句
+    if (pending.quote.length > 300 && !window.confirm(`这次选了 ${pending.quote.length} 个字，可能选歪了。确定都划上吗？`)) return
     annoBusy.current = true; setAnnoSaving(true)
     const slow = setTimeout(() => showToast('网有点慢，还在存，别再点啦'), 15000)
     try {
@@ -737,11 +742,52 @@ export default function BookRead({ onClose }) {
   }
 
   async function removeAnno(id) {
+    // 1130：删之前问一句，误删了就找不回划在哪了
+    if (!window.confirm('确定删掉这条划线吗？删了找不回来。想改的话点「修改」。')) return
     try {
       await deleteBookAnnotation(cfg, id)
       setChapter((prev) => ({ ...prev, annotations: prev.annotations.filter((a) => a.id !== id) }))
       setFocusAnno(null)
     } catch { showToast('删除失败', 'error') }
+  }
+
+  function patchLocal(row) {
+    setChapter((prev) => ({
+      ...prev,
+      annotations: prev.annotations.map((x) => x.id === row.id ? { ...x, ...row }
+        : (x.parent_id === row.id ? { ...x, start_off: row.start_off, end_off: row.end_off, quote: row.quote } : x))
+        .sort((a, b) => a.start_off - b.start_off),
+    }))
+  }
+  function startEdit(a) {
+    setFocusAnno(null)
+    setEditAnno({ id: a.id, note: a.note || '', color: a.color || 'yellow', quote: a.quote || '' })
+  }
+  async function saveEdit() {
+    if (!editAnno || annoBusy.current) return
+    annoBusy.current = true; setAnnoSaving(true)
+    try {
+      const row = await updateBookAnnotation(cfg, editAnno.id, { note: editAnno.note.trim(), color: editAnno.color })
+      patchLocal(row); setEditAnno(null); showToast('改好了')
+    } catch { showToast('没改上，再试一次', 'error') }
+    finally { annoBusy.current = false; setAnnoSaving(false) }
+  }
+  function startReRange() {
+    if (!editAnno) return
+    setReRange({ id: editAnno.id, quote: editAnno.quote }); setEditAnno(null)
+    window.getSelection()?.removeAllRanges()
+    showToast('去选新的那一段，选好点「改成这段」')
+  }
+  async function applyReRange() {
+    if (!reRange || !pending || annoBusy.current) return
+    annoBusy.current = true; setAnnoSaving(true)
+    try {
+      const row = await updateBookAnnotation(cfg, reRange.id, { start_off: pending.start, end_off: pending.end, quote: pending.quote.slice(0, 200) })
+      patchLocal(row); setReRange(null); setPending(null)
+      window.getSelection()?.removeAllRanges()
+      showToast('范围改好了，批注还在')
+    } catch { showToast('没改上，再试一次', 'error') }
+    finally { annoBusy.current = false; setAnnoSaving(false) }
   }
 
   async function markBookmark() {
@@ -1507,6 +1553,7 @@ export default function BookRead({ onClose }) {
                             <span className="coread-anno-note">{a.note || '（划线）'}</span>
                             {starBtn(a)}
                             <button className="bookread-card-link" disabled={savingCard} onClick={() => openExcerptCard(a.quote, a.note)}>书摘卡</button>
+                            <button className="bookread-card-link" onClick={() => startEdit(a)}>修改</button>
                             <button className="coread-anno-del" onClick={() => removeAnno(a.id)}>✕</button>
                           </div>
                           {renderThread(a)}
@@ -1564,6 +1611,8 @@ export default function BookRead({ onClose }) {
               <small>{a.author}</small>
               {starBtn(a)}
               <button className="bookread-card-link" onClick={() => openExcerptCard(a.quote, a.note)}>书摘卡</button>
+              <button className="bookread-card-link" onClick={() => startEdit(a)}>修改</button>
+              <button className="bookread-card-link" onClick={() => removeAnno(a.id)}>删除</button>
               {renderThread(a)}
             </div>)}
           </section>
@@ -1644,12 +1693,19 @@ export default function BookRead({ onClose }) {
         {/* 选中文字 → 浮出划线入口 */}
         {pending && !composing && (
           <div className={`bookread-pending${pending.above ? ' bookread-pending-above' : ''}`} onPointerDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
-            <span className="bookread-pending-quote">「{pending.quote.length > 24 ? pending.quote.slice(0, 24) + '…' : pending.quote}」</span>
+            <span className="bookread-pending-quote">「{pending.quote.length > 24 ? pending.quote.slice(0, 24) + '…' : pending.quote}」{pending.quote.length > 300 ? `（选了 ${pending.quote.length} 字，可能选歪了）` : ''}</span>
+            {reRange ? (
+              <div className="bookread-pending-actions">
+                <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setReRange(null); setPending(null); window.getSelection()?.removeAllRanges() }}>不改了</button>
+                <button className="roost-btn roost-btn-sm" disabled={annoSaving} onClick={applyReRange}>{annoSaving ? '改着呢…' : '改成这段'}</button>
+              </div>
+            ) : (
             <div className="bookread-pending-actions">
               <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setPending(null); window.getSelection()?.removeAllRanges() }}>取消</button>
               <button className="roost-btn roost-btn-ghost roost-btn-sm" disabled={savingCard} onClick={() => openExcerptCard(pending.quote)}>书摘卡</button>
               <button className="roost-btn roost-btn-sm" onClick={() => setComposing(true)}>划线批注</button>
             </div>
+            )}
           </div>
         )}
 
@@ -1683,6 +1739,34 @@ export default function BookRead({ onClose }) {
             <div className="coread-anno-actions">
               <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setPending(null); setComposing(false); window.getSelection()?.removeAllRanges() }}>取消</button>
               <button className="roost-btn roost-btn-sm" onClick={submitAnno} disabled={annoSaving}>{annoSaving ? '存着呢…' : '留下'}</button>
+            </div>
+          </div>
+        )}
+
+        {/* 1130 修改一条划线：改批注、改颜色，或重新选范围（批注留着） */}
+        {editAnno && (
+          <div className="coread-anno-compose" onClick={(e) => e.stopPropagation()}>
+            <div className="bookread-anno-quote">「{editAnno.quote.length > 60 ? editAnno.quote.slice(0, 60) + '…' : editAnno.quote}」</div>
+            <div className="coread-color-row">
+              {COLORS.map((c) => (
+                <button key={c.id} className={'coread-color-dot' + (editAnno.color === c.id ? ' active' : '')} style={{ background: c.hex }}
+                  onClick={() => setEditAnno((e) => ({ ...e, color: c.id }))} />
+              ))}
+            </div>
+            <textarea className="coread-anno-input" placeholder="批注（留空＝纯划线）……" value={editAnno.note}
+              onChange={(e) => setEditAnno((x) => ({ ...x, note: e.target.value }))} rows={3} autoFocus />
+            <div className="coread-anno-actions">
+              <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => setEditAnno(null)}>取消</button>
+              <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={startReRange}>重新选范围</button>
+              <button className="roost-btn roost-btn-sm" onClick={saveEdit} disabled={annoSaving}>{annoSaving ? '存着呢…' : '保存'}</button>
+            </div>
+          </div>
+        )}
+        {reRange && !pending && (
+          <div className="bookread-pending" onClick={(e) => e.stopPropagation()}>
+            <span className="bookread-pending-quote">正在改范围：选中新的那一段，再点「改成这段」</span>
+            <div className="bookread-pending-actions">
+              <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => setReRange(null)}>不改了</button>
             </div>
           </div>
         )}
