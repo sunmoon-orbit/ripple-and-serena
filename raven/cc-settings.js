@@ -246,5 +246,8 @@
     preview.hidden = !visible; editor.hidden = visible
     document.getElementById('cc-preview-toggle').textContent = visible ? '返回编辑' : '阅读预览'
   }
-  window.addEventListener('beforeunload', e => { if (editor.value !== original) { e.preventDefault(); e.returnValue = '' } })
+  // 1201 她：没开 CC 设置，从聊天回首页也弹「确认离开」。浏览器会把上次编辑框里的字自动填回来（表单恢复），
+  // 而这时根本还没读过文件（original 是空的），就误判成「有没保存的修改」。只有真读过文件、又改过，才拦
+  editor.setAttribute('autocomplete', 'off')
+  window.addEventListener('beforeunload', e => { if (revision && editor.value !== original) { e.preventDefault(); e.returnValue = '' } })
 })()
