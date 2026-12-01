@@ -1140,7 +1140,7 @@
   #home-layer { position: fixed; inset: 0; z-index: 9700; border: 0; width: 100%; height: 100%; display: none; background: var(--bg); }
   #home-layer.show { display: block; }
   body.pip #call-shrink, body.pip #call-mini { display: none !important; }
-  #call-shrink { background: none; border: 0; color: var(--text-dim); font-size: 13px; padding: 6px 0; cursor: pointer; min-width: 48px; text-align: right; font-family: inherit; }
+  #call-shrink { background: none; border: 0; color: var(--text-dim); font-size: 13px; padding: 6px 0; cursor: pointer; min-width: 48px; display: flex; justify-content: flex-end; align-items: center; font-family: inherit; }
   /* 我打给她的来电页（1022） */
   #ring-overlay {
     position: fixed; inset: 0; z-index: 9900; display: flex; flex-direction: column; align-items: center;
@@ -1183,6 +1183,12 @@
   body.pip #call-top { position: absolute; left: 0; right: 0; bottom: 0; min-height: 0; justify-content: center; z-index: 3;
     background: linear-gradient(transparent, rgba(0,0,0,.55)); padding: 10px 0 4px; }
   body.pip #call-timer { color: #fff; font-size: 12px; text-align: center; }
+  /* 1201 她：切到别的软件时通话小窗是「一个大大的方框」，她喜欢页面里那个圆球，要能切换。
+     系统小窗本身只能是方的（安卓画的），圆球样式是在方窗里画一个圆头像、四周留深色底，像页面里的小圆球 */
+  body.pip.pip-ball #call-overlay { background: #11131a !important; }
+  body.pip.pip-ball #call-avatar-wrap { width: 78%; height: 78%; border-radius: 50%; overflow: hidden; border: 3px solid var(--accent); box-sizing: border-box; }
+  body.pip.pip-ball #call-avatar { border-radius: 50%; }
+  body.pip.pip-ball #call-top { background: none; padding-bottom: 2px; }
   #call-log {
     flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px;
     width: min(100%, 560px); margin: 0 auto; padding: 8px 2px 14px;
@@ -1993,7 +1999,7 @@
   <div id="call-top">
     <span id="call-timer">00:00</span>
     <span id="call-title">和 Ripple 通话</span>
-    <button id="call-shrink" type="button" aria-label="缩小通话">缩小</button>
+    <button id="call-shrink" type="button" aria-label="缩小通话" title="缩小"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
   </div>
   <div id="call-stage">
     <div id="call-avatar-wrap">
@@ -2006,6 +2012,7 @@
   <div id="call-mode-row">
     <button id="call-bilingual" type="button" aria-pressed="true">英文朗读 · 中文字幕</button>
     <button id="call-auto" type="button" aria-pressed="true">说完自动发 · 开</button>
+    <button id="call-pipstyle" type="button">小窗 · 方框</button>
   </div>
   <div id="call-text-row">
     <input id="call-text-input" type="text" enterkeyhint="send" autocomplete="off" placeholder="打字告诉乌鸦…" aria-label="通话文字消息">
@@ -5315,6 +5322,15 @@ function pipCall(on) {
   if (N && typeof N.setInCall === 'function') try { N.setInCall(on) } catch {}
 }
 window.rvPip = on => document.body.classList.toggle('pip', !!on)
+// 1201 小窗样式：方框（头像铺满）／圆球（方窗里一个圆头像），记在本机
+;(() => {
+  const btn = document.getElementById('call-pipstyle'); if (!btn) return
+  let ball = false
+  try { ball = localStorage.getItem('pip-style') === 'ball' } catch {}
+  const apply = () => { document.body.classList.toggle('pip-ball', ball); btn.textContent = ball ? '小窗 · 圆球' : '小窗 · 方框' }
+  btn.addEventListener('click', () => { ball = !ball; try { localStorage.setItem('pip-style', ball ? 'ball' : 'square') } catch {}; apply() })
+  apply()
+})()
 
 function closeCall(by) {
   if (!callActive) return
