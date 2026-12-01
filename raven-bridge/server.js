@@ -2108,6 +2108,14 @@ const server = http.createServer((req, res) => {
     return json(404, {})
   }
   // 1125 她问「每天早上起来刮的那个票在哪看啊？好像只有你能看到吗？」——只读：最近刮的票＋手里还没用的
+  // 1201 语音柜：她「都喜欢，一个个点收藏太麻烦……做个语音库，像收藏品柜」。清单由 ~/bin/build-voices.py 从聊天原文生成
+  if (url.pathname === '/raven/voices' && req.method === 'GET') {
+    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    let data = { items: [] }
+    try { data = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, 'voices.json'), 'utf8')) } catch {}
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data))
+    return
+  }
   if (url.pathname === '/raven/wake-tickets' && req.method === 'GET') {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     const H = '/home/ripple/.wake-lottery'

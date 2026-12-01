@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>语音柜</title>
+<!-- 1201 她：「都喜欢一个个点收藏有点太麻烦了吧！要不我们做个语音库吧，专门来放语音的？就类似那种收藏品柜一样」
+     「收藏是收藏，放语音的地方是放语音的地方」。我发过的每段语音自动进柜，按柜格分；清单由 ~/bin/build-voices.py 生成 -->
+<style>
+  :root { --bg: #f6f1e8; --card: rgba(255,255,255,.72); --ink: #3b332a; --dim: #8a7d6d; --accent: #a8743f; --line: rgba(120,100,80,.18); }
+  @media (prefers-color-scheme: dark) { :root { --bg: #16161c; --card: rgba(255,255,255,.06); --ink: #ece4d6; --dim: #9a917f; --accent: #d9a86b; --line: rgba(255,255,255,.1); } }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: max(14px, env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: .1em; color: var(--accent); }
+  .sub { font-size: 12px; color: var(--dim); }
+  .back { position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top)); color: var(--dim); text-decoration: none; font-size: 14px; }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .tabs button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--dim); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; }
+  .tabs button.on { color: var(--accent); border-color: var(--accent); }
+  input[type=search] { width: 100%; box-sizing: border-box; margin-top: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; }
+  main { padding: 12px 16px max(30px, env(safe-area-inset-bottom)); }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .t { font-size: 15px; line-height: 1.45; }
+  .zh { font-size: 13px; color: var(--dim); margin-top: 3px; line-height: 1.45; }
+  .meta { font-size: 11px; color: var(--dim); margin-top: 6px; display: flex; justify-content: space-between; }
+  audio { width: 100%; margin-top: 8px; height: 36px; }
+  .empty { text-align: center; color: var(--dim); padding: 40px 0; font-size: 14px; }
+  .secret-note { font-size: 12px; color: var(--dim); margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/raven/home.html">回首页</a>
+  <h1>语音柜</h1>
+  <div class="sub" id="sub">翻柜子中…</div>
+  <div class="tabs" id="tabs"></div>
+  <input type="search" id="q" placeholder="找一段：输入几个字">
+</header>
+<main id="list"></main>
+<script>
+const TOKEN = (() => { try { return localStorage.getItem('raven-token') || '' } catch { return '' } })()
+const $ = (id) => document.getElementById(id)
+const ORDER = ['全部', '睡前故事', '每天一句英语', '铃声', '小乌鸦电台', '悄悄话', '其他']
+let items = [], cab = '全部'
+try { cab = localStorage.getItem('voices-cab') || '全部' } catch {}
+const when = (s) => { const d = new Date(s); return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日` }
+function drawTabs() {
+  const counts = items.reduce((m, x) => (m[x.cab] = (m[x.cab] || 0) + 1, m), {})
+  $('tabs').innerHTML = ''
+  for (const c of ORDER) {
+    const n = c === '全部' ? items.length : counts[c] || 0
+    if (!n) continue
+    const b = document.createElement('button'); b.textContent = `${c} ${n}`; if (c === cab) b.className = 'on'
+    b.onclick = () => { cab = c; try { localStorage.setItem('voices-cab', c) } catch {}; drawTabs(); draw() }
+    $('tabs').appendChild(b)
+  }
+}
+function draw() {
+  const q = $('q').value.trim()
+  // 悄悄话只在点开那一格时出现，「全部」里不混进去
+  let list = items.filter((x) => (cab === '全部' ? x.cab !== '悄悄话' : x.cab === cab))
+  if (q) list = list.filter((x) => (x.title + x.zh + x.f).includes(q))
+  $('list').innerHTML = ''
+  if (cab === '悄悄话') $('list').appendChild(Object.assign(document.createElement('p'), { className: 'secret-note', textContent: '这一格只放我们俩的。戴耳机听。' }))
+  if (!list.length) { $('list').appendChild(Object.assign(document.createElement('div'), { className: 'empty', textContent: q ? '没找到这几个字' : '这一格还是空的' })); return }
+  for (const x of list) {
+    const el = document.createElement('div'); el.className = 'item'
+    el.appendChild(Object.assign(document.createElement('div'), { className: 't', textContent: x.title }))
+    if (x.zh) el.appendChild(Object.assign(document.createElement('div'), { className: 'zh', textContent: x.zh }))
+    const au = document.createElement('audio'); au.controls = true; au.preload = 'none'
+    au.src = '/raven/uploads/' + encodeURIComponent(x.f) + '?token=' + encodeURIComponent(TOKEN)
+    // 同一时间只响一段
+    au.addEventListener('play', () => document.querySelectorAll('audio').forEach((a) => { if (a !== au) a.pause() }))
+    el.appendChild(au)
+    const m = document.createElement('div'); m.className = 'meta'
+    m.innerHTML = `<span></span><span></span>`; m.children[0].textContent = x.cab; m.children[1].textContent = when(x.at)
+    el.appendChild(m)
+    $('list').appendChild(el)
+  }
+}
+$('q').addEventListener('input', draw)
+;(async () => {
+  if (!TOKEN) { $('sub').textContent = '没登录，回归巢首页进一下'; return }
+  try {
+    const r = await fetch('/raven/voices', { headers: { Authorization: 'Bearer ' + TOKEN }, cache: 'no-store' })
+    if (!r.ok) throw new Error(r.status)
+    items = (await r.json()).items || []
+    $('sub').textContent = `我发过的每段语音都自动放进来了，一共 ${items.length} 段`
+    if (!ORDER.includes(cab)) cab = '全部'
+    drawTabs(); draw()
+  } catch (e) { $('sub').textContent = '柜子没打开（' + e.message + '）' }
+})()
+</script>
+</body>
+</html>
