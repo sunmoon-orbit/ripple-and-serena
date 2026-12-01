@@ -162,22 +162,21 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
+            // 1201：摄像头也走这里（手势圣诞树）。网页要的资源映射到系统权限，缺哪个申请哪个，回来再一起 grant
             override fun onPermissionRequest(request: PermissionRequest?) {
                 request?.let {
-                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in it.resources) {
-                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
-                            == PackageManager.PERMISSION_GRANTED) {
-                            runOnUiThread { it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) }
-                        } else {
-                            pendingAudioPermission?.deny()
-                            pendingAudioPermission = it
-                            ActivityCompat.requestPermissions(
-                                this@MainActivity,
-                                arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERM_CODE
-                            )
-                        }
+                    val need = mutableListOf<String>()
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in it.resources) need += Manifest.permission.RECORD_AUDIO
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in it.resources) need += Manifest.permission.CAMERA
+                    val missing = need.filter { p ->
+                        ContextCompat.checkSelfPermission(this@MainActivity, p) != PackageManager.PERMISSION_GRANTED
+                    }
+                    if (missing.isEmpty()) {
+                        runOnUiThread { it.grant(it.resources) }
                     } else {
-                        it.grant(it.resources)
+                        pendingAudioPermission?.deny()
+                        pendingAudioPermission = it
+                        ActivityCompat.requestPermissions(this@MainActivity, missing.toTypedArray(), AUDIO_PERM_CODE)
                     }
                 }
             }
@@ -446,11 +445,12 @@ return [h(paper),h(tx),h(dm.length>=3?dm:tx),h(ac)].join(',')}catch(e){return nu
         if (requestCode == AUDIO_PERM_CODE) {
             val request = pendingAudioPermission
             pendingAudioPermission = null
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                request?.let { r -> r.grant(r.resources) }
             } else {
                 request?.deny()
-                Toast.makeText(this, "需要麦克风权限才能使用归巢通话", Toast.LENGTH_LONG).show()
+                val cam = permissions.contains(Manifest.permission.CAMERA)
+                Toast.makeText(this, if (cam) "需要摄像头权限才能用手势" else "需要麦克风权限才能使用归巢通话", Toast.LENGTH_LONG).show()
             }
         }
     }
