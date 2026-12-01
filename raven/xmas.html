@@ -191,9 +191,14 @@ async function startCam() {
     const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs')
     const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm')
     // 模型放在我们自己服务器上，国内也拉得到
-    const buf = new Uint8Array(await (await fetch('/raven/uploads/hand_landmarker.task?token=' + encodeURIComponent(TOKEN))).arrayBuffer())
+    // 在 Chrome 里直接开（没有归巢的登录）时拿不到我们服务器上的那份，退回谷歌的地址
+    let base = { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' }
+    try {
+      const r = await fetch('/raven/uploads/hand_landmarker.task?token=' + encodeURIComponent(TOKEN))
+      if (r.ok) base = { modelAssetBuffer: new Uint8Array(await r.arrayBuffer()) }
+    } catch {}
     landmarker = await vision.HandLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetBuffer: buf, delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 1,
+      baseOptions: { ...base, delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 1,
     })
     $('btn-cam').textContent = '手势已开'
     $('tip').textContent = '张开手＝散开　握拳＝聚成树　左右移手＝转　捏一下＝看照片'
