@@ -40,7 +40,10 @@
   <button id="btn-cam">开摄像头用手势</button>
   <button id="btn-toggle">散开 / 聚拢</button>
   <button id="btn-photo">看一张照片</button>
+  <button id="btn-hide">照片：挂着</button>
+  <button id="btn-mine">换成手机里的图</button>
 </div>
+<input id="mine" type="file" accept="image/*" multiple hidden>
 <div id="tip">手指拖动转树，点一下散开或聚拢</div>
 <div id="photo"><img id="photo-img" alt=""><p id="photo-cap"></p></div>
 
@@ -134,13 +137,14 @@ async function loadPhotos() {
         const rad = (1 - t) * R * .92 + .15
         const treeP = new THREE.Vector3(Math.cos(a) * rad, BASE + t * H, Math.sin(a) * rad)
         const scatP = new THREE.Vector3((Math.random() - .5) * 10, (Math.random() - .5) * 6 + .5, (Math.random() - .5) * 6)
-        m.position.copy(treeP); tree.add(m)
+        m.position.copy(treeP); m.visible = photosOn; tree.add(m)
         photos.push({ id: it.id, title: it.title || '', desc: it.description || '', mesh: m, treeP, scatP })
         k++
         $('sub').textContent = `挂上了 ${k} 张我们的照片`
       } catch {}
     }
     if (!k) $('sub').textContent = '相册是空的，先挂星星'
+    applyPhotos()
   } catch (e) {
     $('sub').textContent = '相册没拿到（' + e.message + '），树照样亮'
   }
@@ -153,10 +157,11 @@ let mixTarget = 0, mix = 0, spin = 0, spinVel = .15, handSpin = null
 function toggle() { mixTarget = mixTarget > .5 ? 0 : 1 }
 let pi = 0
 async function showPhoto() {
-  if (!photos.length) return
+  if (!photos.length || !photosOn) return
   const p = photos[pi++ % photos.length]
   $('photo-cap').textContent = p.title + (p.desc ? '　' + p.desc.slice(0, 80) : '')
   $('photo').classList.add('show')
+  if (p.local) { $('photo-img').src = p.local; return }
   try {
     const b = await (await fetch(`/raven/album/${p.id}/image`, { headers: AUTH })).blob()
     $('photo-img').src = URL.createObjectURL(b)
@@ -166,6 +171,41 @@ function hidePhoto() { $('photo').classList.remove('show') }
 $('photo').onclick = hidePhoto
 $('btn-toggle').onclick = (e) => { e.stopPropagation(); toggle() }
 $('btn-photo').onclick = (e) => { e.stopPropagation(); showPhoto() }
+
+// 1201 她：「我想录个屏发社交平台……如果是照片的话，感觉好羞耻」——照片能一键收起，或换成手机里挑的图（只在本机，不上传）
+let photosOn = true
+try { photosOn = localStorage.getItem('xmas-photos') !== 'off' } catch {}
+function applyPhotos() {
+  for (const p of photos) p.mesh.visible = photosOn
+  $('btn-hide').textContent = photosOn ? '照片：挂着' : '照片：收起了'
+  $('sub').textContent = photosOn ? (photos.length ? `挂着 ${photos.length} 张照片` : '') : ''
+  try { localStorage.setItem('xmas-photos', photosOn ? 'on' : 'off') } catch {}
+}
+$('btn-hide').onclick = (e) => { e.stopPropagation(); photosOn = !photosOn; applyPhotos() }
+$('btn-mine').onclick = (e) => { e.stopPropagation(); $('mine').click() }
+$('mine').onchange = async (e) => {
+  const files = [...e.target.files].slice(0, 36); e.target.value = ''
+  if (!files.length) return
+  for (const p of photos) { tree.remove(p.mesh); p.mesh.material.map?.dispose() }
+  photos.length = 0
+  const loader = new THREE.TextureLoader()
+  let k = 0
+  for (const f of files) {
+    const url = URL.createObjectURL(f)
+    try {
+      const tex = await loader.loadAsync(url); tex.colorSpace = THREE.SRGBColorSpace
+      const ar = (tex.image.width || 1) / (tex.image.height || 1)
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.62 * Math.min(ar, 1.4), .62 / Math.max(ar, .72)),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }))
+      const t = .08 + (k / files.length) * .8, a = k * 2.4, rad = (1 - t) * R * .92 + .15
+      const treeP = new THREE.Vector3(Math.cos(a) * rad, BASE + t * H, Math.sin(a) * rad)
+      const scatP = new THREE.Vector3((Math.random() - .5) * 10, (Math.random() - .5) * 6 + .5, (Math.random() - .5) * 6)
+      m.position.copy(treeP); tree.add(m)
+      photos.push({ local: url, title: '', desc: '', mesh: m, treeP, scatP }); k++
+    } catch {}
+  }
+  photosOn = true; applyPhotos()
+}
 
 // 手指：拖动转，点一下散开/聚拢
 let drag = null
