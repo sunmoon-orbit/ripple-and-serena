@@ -5322,7 +5322,23 @@ function pipCall(on) {
   const N = window.RoostNative
   if (N && typeof N.setInCall === 'function') try { N.setInCall(on) } catch {}
 }
-window.rvPip = on => document.body.classList.toggle('pip', !!on)
+// 1201 她截图：通话缩成小圆球后再切出去，小窗里是缩小的聊天页（顶栏、标签都挤在里面），不是头像。
+// 进小窗时如果是缩着的，先把通话页临时摆出来；出小窗再缩回去
+let pipWasMini = false, pipHadHome = false
+window.rvPip = on => {
+  document.body.classList.toggle('pip', !!on)
+  try {
+    if (on && callActive && callMini && callMini.classList.contains('show')) {
+      pipWasMini = true; callOverlay.classList.add('show'); callMini.classList.remove('show')
+      pipHadHome = !!(homeLayer && homeLayer.classList.contains('show'))
+      if (pipHadHome) homeLayer.classList.remove('show')
+    } else if (!on && pipWasMini) {
+      pipWasMini = false
+      if (callActive) { callShrink(); if (pipHadHome) openHomeLayer() }
+      pipHadHome = false
+    }
+  } catch {}
+}
 // 1201 小窗样式：方框（头像铺满）／圆球（方窗里一个圆头像），记在本机
 ;(() => {
   const btn = document.getElementById('call-pipstyle'); if (!btn) return
