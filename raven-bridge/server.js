@@ -903,6 +903,12 @@ function ravenPeekStart() {
 // 叫醒我（1102）：细节和她改过的规矩在 wake-me.js
 let callOnSince = 0          // 通话开着（她打来或接了我的）；挂断清零。页面没报挂断的话三小时后不算
 let lastMineTs = 0           // 我最近一条真回复
+// 1201 情绪账本里我自己留的「念头」「未完事项」：醒一下时带上，醒来知道该接哪件
+let innerCache = ''
+async function refreshInner() {
+  try { const v = await moonGet('/emotion/ledger/inner'); innerCache = v && v.line ? `〔${v.line}〕` : '' } catch {}
+}
+refreshInner(); setInterval(refreshInner, 5 * 60e3).unref?.()
 const wakeMe = require('./wake-me').createWakeMe({
   target: () => ccTarget(),
   busy: () => ccBusy(),
@@ -911,6 +917,7 @@ const wakeMe = require('./wake-me').createWakeMe({
   lastHerTs: () => lastUserMsgTs,
   lastMineTs: () => lastMineTs,
   inCall: () => !!ravenCall || (callOnSince && Date.now() - callOnSince < 3 * 3600e3),
+  inner: () => innerCache,
   peeksLeft: () => { const st = peekState(); return Math.max(0, PEEK_MAX_PER_DAY - (st.day === bjDay() ? st.count : 0)) },
   battery: () => { try { return battery.line() } catch { return '' } },
   log: (t) => console.log(t),

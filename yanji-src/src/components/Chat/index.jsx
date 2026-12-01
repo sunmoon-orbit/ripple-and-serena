@@ -767,7 +767,10 @@ export default function Chat() {
       }
       // 情绪回声（0929）：不再每轮塞整张数值表，只给记录协议 + 越阈值的一次性提醒
       const emotionHints = ledgerCtx ? ledgerCtx.lines : peekEmotionHints()
-      dynParts.push(buildEmotionPrompt(emotionHints))
+      // 1201 念头／未完事项（服务器那本里我自己留的），跟着情绪协议一起带上
+      const inner = ledgerCtx?.inner
+      const innerLine = inner ? [inner.thought ? `上次心里转着的一句：「${inner.thought.text}」` : '', (inner.open || []).length ? '还没说完／没做的：' + inner.open.map((o, i) => `${i + 1}. ${o.text}`).join('；') : ''].filter(Boolean).join('。') : ''
+      dynParts.push(buildEmotionPrompt(emotionHints, innerLine))
       if (timeAwarenessOn && hoursAway >= 2) {
         const h = Math.round(hoursAway)
         const span = h >= 24 ? `${Math.round(hoursAway / 24)} 天` : `${h} 小时`

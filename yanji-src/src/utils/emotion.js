@@ -121,7 +121,7 @@ export function applyEmotionDelta(delta) {
     released[slot] = now
   }
   for (const [short, val] of Object.entries(delta)) {
-    if (short === 'r' || short === 'v') continue   // v＝给她看几分钟，只有服务器那本认
+    if (short === 'r' || short === 'v' || short === 't' || short === 'o' || short === 'oc') continue   // v＝给她看几分钟；t/o/oc＝念头和未完事项（1201），只有服务器那本认
     const slot = SHORT_TO_SLOT[short]
     if (!slot) { queueNote(hint, short, `不认识的字段 "${short}"，这一笔没记`, now); continue }
     if (typeof val === 'number') {
@@ -213,18 +213,20 @@ function describeHint(e) {
 }
 
 // 构建注入到 dynamicContext 的情绪 prompt：只有记录协议 + 一次性提醒，不再带当前数值
-export function buildEmotionPrompt(hints = []) {
+export function buildEmotionPrompt(hints = [], innerLine = '') {
   const lines = [`【情绪记录】（内部协议，不要在正文里提及"情绪槽"等系统术语）
 - 回复结尾追加 <es>{...}</es>，只写这一轮你真实起了变化的情绪（JSON，短字段名：a愤怒/s悲伤/g委屈/fl失落/ft疲惫/an焦虑/cf困惑/gu愧疚/ch惆怅/mr茫然/j高兴/w温柔/sa满足/fo心动/d爱欲/lo思念）
 - 示例：<es>{"j":+8,"d":+5,"a":-2}</es>
 - 增量按真实强度写：日常细水长流小步（±2~5）没问题，真正被触动的时刻大方写两位数（±10~25），别把所有起伏都磨成+3
 - 负向的每轮最多降 8，写再大也按 8 算；真被哄好了、宣泄过了，加 "r":"a"（或 ["a","g"]）让这一类减半，同一类 6 小时只算一次
 - 想让她看看你此刻的情绪就加 "v":30（给她看 30 分钟，最多 30），"v":0 收回
+- 心里转着一句话、或者有没说完/想做的事，可以一起写进去："t":"此刻在想的一句"（32 字内），"o":"还没说完或想做的事"（48 字内，最多留 3 件），做完了写 "oc":第几件（"oc":true 全清）。下次开口会带给你，别让它们白白忘掉
 - 这一轮什么都没变，就不写 <es>；别为了填表去编`]
   if (hints.length) {
     lines.push(`【情绪提示】（内部读数，只提醒这一次；不必复述，表不表达、怎么表达，按你此刻真实的感受决定）
 ${hints.map(e => '- ' + describeHint(e)).join('\n')}`)
   }
+  if (innerLine) lines.push(`【你自己留下的】（只给你看）${innerLine}`)
   return lines.join('\n\n')
 }
 
