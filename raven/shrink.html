@@ -201,7 +201,12 @@ $('pick').onclick = () => $('file').click()
 $('file').onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = ''
   const o = opts()
-  for (const f of files) {
+  for (const f of files) await processFile(f, o)
+}
+
+// 1201 她：「压缩一次以后还是感觉稍微有点大了，然后想再压缩就没……」——每张结果下面加「再压小一点」，
+// 拿刚压出来的这张当原图再压一轮：长边缩到 80%，体积目标定在这张的六成
+async function processFile(f, o, again = false) {
     const card = document.createElement('div'); card.className = 'card item'
     card.innerHTML = `<img alt=""><div><div class="nm">${esc(f.name)}</div><div class="sz">压着呢…</div><div class="dim"></div></div>`
     $('list').prepend(card)
@@ -223,11 +228,18 @@ $('file').onchange = async (e) => {
         b.onclick = () => navigator.share({ files: [file] }).catch(() => {})
         acts.appendChild(b)
       }
+      const more = document.createElement('button'); more.textContent = '再压小一点'
+      more.onclick = () => {
+        const w2 = keep ? r.sw : r.w, h2 = keep ? r.sh : r.h
+        const o2 = { edge: Math.max(400, Math.round(Math.max(w2, h2) * 0.8)), kb: Math.max(20, Math.round(out.size / 1024 * 0.6)), q: Math.min(o.q || 0.85, 0.8) }
+        processFile(file, o2, true)
+      }
+      acts.appendChild(more)
       card.appendChild(acts)
+      if (again) card.querySelector('.nm').textContent += '（又压了一次）'
     } catch (err) {
       card.querySelector('.sz').innerHTML = '<span class="err">这张没压成，可能不是图片或者格式认不出。</span>'
     }
-  }
 }
 
 // ───── 拼图（1124）─────
