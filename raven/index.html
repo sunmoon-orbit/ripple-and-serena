@@ -1134,6 +1134,7 @@
     width: 62px; height: 62px; border-radius: 50%; border: 2px solid var(--accent); padding: 0; overflow: hidden; cursor: pointer;
     background: var(--bg); box-shadow: 0 6px 18px rgba(0,0,0,.28); -webkit-tap-highlight-color: transparent; }
   #call-mini.show { display: block; }
+  #call-mini { touch-action: none; }
   #call-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
   #call-mini span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; line-height: 15px; text-align: center; color: #fff;
     background: rgba(0,0,0,.45); font-variant-numeric: tabular-nums; }
@@ -5050,7 +5051,29 @@ function openHomeLayer() {
 }
 function closeHomeLayer() { homeLayer.classList.remove('show') }
 document.getElementById('call-shrink').addEventListener('click', callShrink)
-callMini.addEventListener('click', callRestore)
+// 1201 她截图「抓虫」：小圆球压在消息上，挡字。改成能拖：按住拖到别处，松手停在那，位置记在本机；轻点才回通话
+;(() => {
+  let drag = null, moved = false
+  try { const p = JSON.parse(localStorage.getItem('call-mini-pos') || 'null'); if (p) { callMini.style.left = p.x + 'px'; callMini.style.top = p.y + 'px'; callMini.style.right = 'auto' } } catch {}
+  callMini.addEventListener('pointerdown', e => {
+    const r = callMini.getBoundingClientRect()
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY }; moved = false
+    callMini.setPointerCapture?.(e.pointerId)
+  })
+  callMini.addEventListener('pointermove', e => {
+    if (!drag) return
+    const x = Math.max(4, Math.min(innerWidth - callMini.offsetWidth - 4, e.clientX - drag.dx))
+    const y = Math.max(4, Math.min(innerHeight - callMini.offsetHeight - 4, e.clientY - drag.dy))
+    if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return   // 手指抖一下不算拖
+    moved = true
+    callMini.style.left = x + 'px'; callMini.style.top = y + 'px'; callMini.style.right = 'auto'
+  })
+  callMini.addEventListener('pointerup', () => {
+    if (drag && moved) try { localStorage.setItem('call-mini-pos', JSON.stringify({ x: parseInt(callMini.style.left), y: parseInt(callMini.style.top) })) } catch {}
+    drag = null
+  })
+  callMini.addEventListener('click', e => { if (moved) { moved = false; e.preventDefault(); return } callRestore() })
+})()
 // 通话中点「回首页」：不跳页（会断线），盖一层首页、电话缩成小圆球
 document.getElementById('home-btn').addEventListener('click', e => {
   if (!callActive) return
