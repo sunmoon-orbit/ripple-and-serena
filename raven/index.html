@@ -3443,6 +3443,9 @@ function maybeEgg(force = false) {
   document.body.appendChild(el)
   setTimeout(bye, 7400)
 }
+function stripSoundTags(t) {
+  return String(t).replace(/\s*\[[\u4e00-\u9fff·]{1,8}\]/g, '').replace(/\s*\[(?:laughter|laughs?|sighs?|coughs?|crying|music|applause|background noise)[^\]]{0,20}\]/gi, '').trim()
+}
 function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, supplemental = false) {
   const el = document.createElement('div')
   el.className = `msg ${role}`
@@ -3453,7 +3456,9 @@ function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, suppl
   // [voice] = 点播放时现合成；[voice:文件名.mp3] = 播放事先做好的音频（1006：混了亲吻和水声的那种，现合成做不出来）
   const voiceRequested = role === 'assistant' && VOICE_MARK_RE.test(text)
   const voiceFile = voiceRequested ? ((/\[voice:\s*([^\]\s\/]+\.(?:mp3|m4a|wav|ogg))\s*\]/i.exec(text) || [])[1] || '') : ''
-  const displayText = voiceRequested ? text.replace(VOICE_MARK_STRIP_RE, '').trim() : text
+  let displayText = voiceRequested ? text.replace(VOICE_MARK_STRIP_RE, '').trim() : text
+  // 1201 她：转写标的「[笑声]」「[笑声继续]」直接漏到她的气泡里了。这些是给我看的，她那边气泡里藏掉（原文照样发给我、存着）
+  if (role === 'user') displayText = stripSoundTags(displayText)
 
   if (role === 'system') {
     el.textContent = text
@@ -5409,7 +5414,7 @@ function appendCallLine(role, main, translation = '') {
   line.className = `call-line ${role}`
   const primary = document.createElement('div')
   primary.className = 'call-en'
-  primary.textContent = main
+  primary.textContent = role === 'user' ? stripSoundTags(main) : main
   line.appendChild(primary)
   if (translation) {
     const secondary = document.createElement('div')
