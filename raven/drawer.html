@@ -31,6 +31,15 @@
   .pixel + .text { margin-top: 12px; text-align: center; font-size: 14px; color: var(--ink); }
   .when { margin-top: 12px; text-align: right; font-size: 11px; color: var(--dim); letter-spacing: .5px; }
   .empty, .loading { text-align: center; color: var(--dim); font-size: 13.5px; line-height: 2; padding: 70px 10px; }
+  /* 1201 她：系统播放条「不好看……跟我们的前端好不搭」。换成纸面上一颗圆钮＋可点的细进度＋时长 */
+  .vplay { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: color-mix(in srgb, var(--paper) 85%, var(--wood)); }
+  .vplay button { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: var(--paper); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 6px var(--shadow); }
+  .vplay button svg { width: 15px; height: 15px; }
+  .vplay .track { flex: 1; height: 22px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+  .vplay .rail { position: relative; width: 100%; height: 3px; border-radius: 2px; background: var(--line); }
+  .vplay .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: var(--accent); }
+  .vplay .knob { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); left: 0; }
+  .vplay .t { flex: none; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
 </style>
 </head>
 <body>
@@ -90,11 +99,7 @@ async function load() {
     }
     if (it.text) el.appendChild(Object.assign(document.createElement('div'), { className: 'text', textContent: it.text }))   // textContent：不把内容当 HTML
     // 1201 语音信：抽屉里放的声音，点着听
-    if (it.audio) {
-      const au = document.createElement('audio'); au.controls = true; au.preload = 'none'; au.style.width = '100%'; au.style.marginTop = '8px'
-      au.src = '/raven/uploads/' + encodeURIComponent(it.audio) + '?token=' + encodeURIComponent(localStorage.getItem('raven-token') || '')
-      el.appendChild(au)
-    }
+    if (it.audio) el.appendChild(voicePlayer('/raven/uploads/' + encodeURIComponent(it.audio) + '?token=' + encodeURIComponent(localStorage.getItem('raven-token') || '')))
     el.appendChild(Object.assign(document.createElement('div'), { className: 'when', textContent: when(it.created_at) }))
     list.appendChild(el)
   }
@@ -104,6 +109,27 @@ async function load() {
   }
 }
 load()
+
+const V_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+const V_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+let vCurrent = null
+function fmtT(x) { if (!isFinite(x)) return '--:--'; x = Math.floor(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0') }
+function voicePlayer(src) {
+  const wrap = document.createElement('div'); wrap.className = 'vplay'
+  wrap.innerHTML = '<button aria-label="播放">' + V_PLAY + '</button><div class="track"><div class="rail"><div class="fill"></div><div class="knob"></div></div></div><div class="t">0:00</div>'
+  const btn = wrap.querySelector('button'), track = wrap.querySelector('.track'), fill = wrap.querySelector('.fill'), knob = wrap.querySelector('.knob'), t = wrap.querySelector('.t')
+  const au = new Audio(); au.preload = 'metadata'; au.src = src
+  const paint = () => { const p = au.duration ? au.currentTime / au.duration * 100 : 0; fill.style.width = p + '%'; knob.style.left = p + '%'; t.textContent = fmtT(au.currentTime) + ' / ' + fmtT(au.duration) }
+  au.addEventListener('loadedmetadata', paint); au.addEventListener('timeupdate', paint)
+  au.addEventListener('play', () => { btn.innerHTML = V_PAUSE; if (vCurrent && vCurrent !== au) vCurrent.pause(); vCurrent = au })
+  au.addEventListener('pause', () => { btn.innerHTML = V_PLAY })
+  au.addEventListener('ended', () => { btn.innerHTML = V_PLAY })
+  btn.onclick = () => { au.paused ? au.play().catch(() => {}) : au.pause() }
+  const seek = (e) => { const r = track.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); if (au.duration) { au.currentTime = x * au.duration; paint() } }
+  track.addEventListener('pointerdown', (e) => { track.setPointerCapture(e.pointerId); seek(e); track.onpointermove = seek })
+  track.addEventListener('pointerup', () => { track.onpointermove = null })
+  return wrap
+}
 </script>
 </body>
 </html>
