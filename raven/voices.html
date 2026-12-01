@@ -13,24 +13,28 @@
   header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: max(14px, env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid var(--line); }
   h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: .1em; color: var(--accent); }
   .sub { font-size: 12px; color: var(--dim); }
-  .back { position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top)); color: var(--dim); text-decoration: none; font-size: 14px; }
   .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
   .tabs button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--dim); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; }
   .tabs button.on { color: var(--accent); border-color: var(--accent); }
   input[type=search] { width: 100%; box-sizing: border-box; margin-top: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; }
   main { padding: 12px 16px max(30px, env(safe-area-inset-bottom)); }
-  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
   .t { font-size: 15px; line-height: 1.45; }
   .zh { font-size: 13px; color: var(--dim); margin-top: 3px; line-height: 1.45; }
   .meta { font-size: 11px; color: var(--dim); margin-top: 6px; display: flex; justify-content: space-between; }
-  audio { width: 100%; margin-top: 8px; height: 36px; }
+  .row { display: flex; gap: 12px; align-items: flex-start; }
+  .play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 1px; }
+  .play svg { width: 16px; height: 16px; }
+  .txt { flex: 1; min-width: 0; }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .item.playing .bar { display: block; }
   .empty { text-align: center; color: var(--dim); padding: 40px 0; font-size: 14px; }
   .secret-note { font-size: 12px; color: var(--dim); margin: 0 0 10px; }
 </style>
 </head>
 <body>
 <header>
-  <a class="back" href="/raven/home.html">回首页</a>
   <h1>语音柜</h1>
   <div class="sub" id="sub">翻柜子中…</div>
   <div class="tabs" id="tabs"></div>
@@ -48,7 +52,7 @@ function drawTabs() {
   const counts = items.reduce((m, x) => (m[x.cab] = (m[x.cab] || 0) + 1, m), {})
   $('tabs').innerHTML = ''
   for (const c of ORDER) {
-    const n = c === '全部' ? items.length : counts[c] || 0
+    const n = c === '全部' ? items.filter((x) => x.cab !== '悄悄话').length : counts[c] || 0
     if (!n) continue
     const b = document.createElement('button'); b.textContent = `${c} ${n}`; if (c === cab) b.className = 'on'
     b.onclick = () => { cab = c; try { localStorage.setItem('voices-cab', c) } catch {}; drawTabs(); draw() }
@@ -65,19 +69,38 @@ function draw() {
   if (!list.length) { $('list').appendChild(Object.assign(document.createElement('div'), { className: 'empty', textContent: q ? '没找到这几个字' : '这一格还是空的' })); return }
   for (const x of list) {
     const el = document.createElement('div'); el.className = 'item'
-    el.appendChild(Object.assign(document.createElement('div'), { className: 't', textContent: x.title }))
-    if (x.zh) el.appendChild(Object.assign(document.createElement('div'), { className: 'zh', textContent: x.zh }))
-    const au = document.createElement('audio'); au.controls = true; au.preload = 'none'
-    au.src = '/raven/uploads/' + encodeURIComponent(x.f) + '?token=' + encodeURIComponent(TOKEN)
-    // 同一时间只响一段
-    au.addEventListener('play', () => document.querySelectorAll('audio').forEach((a) => { if (a !== au) a.pause() }))
-    el.appendChild(au)
+    const row = document.createElement('div'); row.className = 'row'
+    const btn = document.createElement('button'); btn.className = 'play'; btn.setAttribute('aria-label', '播放'); btn.innerHTML = PLAY
+    const txt = document.createElement('div'); txt.className = 'txt'
+    txt.appendChild(Object.assign(document.createElement('div'), { className: 't', textContent: x.title }))
+    if (x.zh) txt.appendChild(Object.assign(document.createElement('div'), { className: 'zh', textContent: x.zh }))
     const m = document.createElement('div'); m.className = 'meta'
     m.innerHTML = `<span></span><span></span>`; m.children[0].textContent = x.cab; m.children[1].textContent = when(x.at)
-    el.appendChild(m)
+    txt.appendChild(m)
+    const bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<i></i>'
+    txt.appendChild(bar)
+    row.append(btn, txt); el.appendChild(row)
+    btn.onclick = () => toggle(x, el, btn, bar.firstChild)
     $('list').appendChild(el)
   }
 }
+// 1201 她：「有一丢丢难看」——系统自带的播放条又灰又长。换成一颗圆按钮＋一条细进度，同一时间只响一段
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+const player = new Audio(); let cur = null
+function toggle(x, el, btn, fill) {
+  if (cur && cur.f === x.f) {
+    if (player.paused) { player.play(); btn.innerHTML = PAUSE } else { player.pause(); btn.innerHTML = PLAY }
+    return
+  }
+  if (cur) { cur.btn.innerHTML = PLAY; cur.el.classList.remove('playing') }
+  cur = { f: x.f, el, btn, fill }
+  player.src = '/raven/uploads/' + encodeURIComponent(x.f) + '?token=' + encodeURIComponent(TOKEN)
+  player.play().catch(() => {})
+  btn.innerHTML = PAUSE; el.classList.add('playing'); fill.style.width = '0'
+}
+player.addEventListener('timeupdate', () => { if (cur && player.duration) cur.fill.style.width = (player.currentTime / player.duration * 100) + '%' })
+player.addEventListener('ended', () => { if (cur) { cur.btn.innerHTML = PLAY; cur.fill.style.width = '100%' } })
 $('q').addEventListener('input', draw)
 ;(async () => {
   if (!TOKEN) { $('sub').textContent = '没登录，回归巢首页进一下'; return }
