@@ -89,6 +89,12 @@ async function load() {
       box.appendChild(drawPixel(it.pixel)); el.appendChild(box)
     }
     if (it.text) el.appendChild(Object.assign(document.createElement('div'), { className: 'text', textContent: it.text }))   // textContent：不把内容当 HTML
+    // 1201 语音信：抽屉里放的声音，点着听
+    if (it.audio) {
+      const au = document.createElement('audio'); au.controls = true; au.preload = 'none'; au.style.width = '100%'; au.style.marginTop = '8px'
+      au.src = '/raven/uploads/' + encodeURIComponent(it.audio) + '?token=' + encodeURIComponent(localStorage.getItem('raven-token') || '')
+      el.appendChild(au)
+    }
     el.appendChild(Object.assign(document.createElement('div'), { className: 'when', textContent: when(it.created_at) }))
     list.appendChild(el)
   }

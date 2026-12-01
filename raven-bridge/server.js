@@ -2173,6 +2173,12 @@ const server = http.createServer((req, res) => {
         if (text.length > 4000) throw new Error('太长了，便签不超过 4000 字')
         if (kind === 'pixel') { item.pixel = normalizeDrawerPixel(j.pixel); if (text) item.text = text }   // 小画可以带一句话
         else { if (!text) throw new Error('便签不能是空的'); item.text = text }
+        // 1201：抽屉也能放一段我录的声音（语音信）。只认 raven-uploads 里已有的音频文件名，不收路径
+        if (j.audio) {
+          const a = path.basename(String(j.audio))
+          if (!/\.(mp3|m4a|wav|ogg)$/i.test(a) || !fs.existsSync(path.join(UPLOAD_DIR, a))) throw new Error('音频文件不存在')
+          item.audio = a
+        }
         items.push(item)
         saveDrawer(items)
         res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ item }))
