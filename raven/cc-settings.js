@@ -181,7 +181,8 @@
   }
   async function loadDocument() {
     const data = await api({ scope: scope.value })
-    revision = data.revision; original = data.content; editor.value = data.content; activeScope = scope.value
+    // 1201 她退出页面弹「确认离开」：textarea 会把 \r\n 改成 \n，原文要是带 \r，两边永远不相等。存的时候先统一
+    revision = data.revision; editor.value = data.content; original = editor.value; activeScope = scope.value
     renderPreview()
     say(data.exists ? '已读取。修改后点击保存；保存前会保留旧版。' : '这份文件还不存在，保存后创建。')
   }
@@ -237,7 +238,7 @@
   document.getElementById('cc-document-save').onclick = () => run(async () => {
     if (!revision) throw new Error('请先成功读取文件')
     const data = await api({}, { scope: activeScope, content: editor.value, revision })
-    original = data.content; revision = data.revision
+    editor.value = data.content; original = editor.value; revision = data.revision
     say('已保存，旧版已备份。新会话会读取这份说明；当前会话不保证立即重载。')
   })
   document.getElementById('cc-preview-toggle').onclick = () => {
