@@ -1093,6 +1093,8 @@
   .msg.voice-mode .voice-bar { display: flex; }
   /* 1107：语音条模式下大圆钮已经管播放/暂停，底下那个小朗读钮播放时也变暂停，两个重复了，藏掉小的 */
   .msg.voice-mode .tts-btn { display: none !important; }
+  /* 1202 她：语音条的复制和账单也收进长按，文字条照旧 */
+  .msg.voice-mode .copy-btn { display: none !important; }
   .vb-play {
     width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
     background: var(--accent); border: none; cursor: pointer;
@@ -3575,6 +3577,7 @@ function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, suppl
       billBtn.textContent = '账单'
       billBtn.addEventListener('click', (e) => { e.stopPropagation(); openTurnSheet(ts, text) })
       meta.appendChild(billBtn)
+      el._copyText = displayText; el._openBill = () => openTurnSheet(ts, text)
     }
 
     const timeEl = document.createElement('span')
@@ -6106,6 +6109,16 @@ function openReactPop(msgEl) {
   reactPop.appendChild(qb)
   // 1202：她的语音条，长按「转文字」／「收起」
   const vn = msgEl.querySelector('.vnote')
+  if (msgEl.classList.contains('voice-mode') && msgEl._openBill) {
+    const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'react-quote'; cb.title = '复制'; cb.dataset.label = '复制'
+    cb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>'
+    cb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); navigator.clipboard.writeText(msgEl._copyText || '').catch(() => {}) })
+    reactPop.appendChild(cb)
+    const bb = document.createElement('button'); bb.type = 'button'; bb.className = 'react-quote'; bb.title = '账单'; bb.dataset.label = '账单'
+    bb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>'
+    bb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); msgEl._openBill() })
+    reactPop.appendChild(bb)
+  }
   if (msgEl._voiceToggle) {
     const isV = msgEl._isVoice()
     const tb2 = document.createElement('button'); tb2.type = 'button'; tb2.className = 'react-quote'; tb2.title = isV ? '转文字' : '变回语音'; tb2.dataset.label = isV ? '转文字' : '语音'
