@@ -76,7 +76,10 @@ const isMyNote = m => {
 }
 
 // get(path) → 记忆库 GET 的 JSON
-async function echo(text, get, now = Date.now(), out = null, no = require('./recall').blocked()) {
+// 1202 她要的门槛：字面稀有还不够，意思也得沾边。拿她打过分的 19 条试的：标「翻错」的 0.42–0.52，标「有用」的大多 0.53 以上
+//（只有一条 0.395 会被误挡）。「还在研究阶段」配「害怕蟑螂还是研究蟑螂」是 0.488，挡掉。算不出来（超时、出错）就照旧放行
+const MIN_ECHO_SIM = 0.52
+async function echo(text, get, now = Date.now(), out = null, no = require('./recall').blocked(), post = null) {
   const runs = windows(text)
   if (!runs.length) return ''
   const look = w => Promise.race([
@@ -126,10 +129,19 @@ async function echo(text, get, now = Date.now(), out = null, no = require('./rec
     }
   }
   if (!pick) { log({ q: clip(clean(text), 50), tried: tried.slice(0, 8), pick: null }); return '' }
+  if (post) {
+    let sim = null
+    try {
+      const r = await Promise.race([post('/memories/similarity', { a: clip(clean(text), 300), b: clip(pick.m.content, 400) }), new Promise(ok => setTimeout(() => ok(null), 3000))])
+      sim = r && typeof r.sim === 'number' ? r.sim : null
+    } catch {}
+    if (sim != null && sim < MIN_ECHO_SIM) { log({ q: clip(clean(text), 50), pick: pick.m.id, w: pick.w, sim: +sim.toFixed(3), dropped: 'low-sim' }); return '' }
+    pick.sim = sim
+  }
   st.shown[pick.m.id] = now; saveState(st)
   const who = pick.m.role === 'human' ? '她' : '我'
   const at = new Date().toISOString()
-  log({ at, q: clip(clean(text), 50), pick: pick.m.id, w: pick.w, n: pick.n })
+  log({ at, q: clip(clean(text), 50), pick: pick.m.id, w: pick.w, n: pick.n, sim: pick.sim == null ? null : +pick.sim.toFixed(3) })
   // 1120 借鉴 Resurface 的「邻句」：孤零零一句常看不出在说什么（「摸着良心说」那条），带上前后各一句。
   // 拿不到就照旧只给这一句；我自己的思考笔记、英文碎句不带。
   let before = '', after = ''

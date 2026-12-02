@@ -574,7 +574,7 @@ function ingestUserMessage(text, cid, note = '') {
     } catch (e) { console.error('[recall]', e.message) }
     // 1102：记忆库翻不到的，再去聊天原文里找稀有的四字段（「鲁国的纸」那种），见 rare-echo.js
     let echoLine = ''
-    try { echoLine = await rareEcho.echo(text, (p) => moonGet(p), Date.now(), surf) } catch (e) { console.error('[rare-echo]', e.message) }
+    try { echoLine = await rareEcho.echo(text, (p) => moonGet(p), Date.now(), surf, undefined, (p, b) => moonPost(p, b).then(r => r.data)) } catch (e) { console.error('[rare-echo]', e.message) }
     // 1103：真浮上来的攒着，挂到我下一条回复上（她说「应该是你那侧」「真的浮上来的我又没有看到」）
     for (const it of [surf.memory, surf.echo]) if (it) pendingSurfaced.push({ ...it, q: String(text).slice(0, 80), uts: Date.now() })
     let batt = ''
