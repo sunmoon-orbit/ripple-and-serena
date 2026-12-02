@@ -4687,16 +4687,13 @@ function makeTtsBtn(text, msgEl, vbar, initialVoiceMode = false, voiceFile = '')
   }
   if (vbPlay) vbPlay.addEventListener('click', (e) => { e.stopPropagation(); handleClick(e) })
 
-  // tap waveform to exit voice mode
-  if (vbar) {
-    const wave = vbar.querySelector('.vb-wave')
-    if (wave) wave.addEventListener('click', (e) => {
-      e.stopPropagation()
-      if (!voiceMode) return
-      if (currentSource) stopCurrent()
-      voiceMode = false
-      msgEl.classList.remove('voice-mode', 'playing')
-    })
+  // 1202 她：点语音条中间就跳文字，不如跟她的一样收进长按菜单。点中间不再切；长按菜单里「转文字」／「变回语音」
+  if (vbar && msgEl && initialVoiceMode) {
+    msgEl._isVoice = () => voiceMode
+    msgEl._voiceToggle = () => {
+      if (voiceMode) { if (currentSource) stopCurrent(); voiceMode = false; msgEl.classList.remove('voice-mode', 'playing') }
+      else { voiceMode = true; msgEl.classList.add('voice-mode') }
+    }
   }
 
   return btn
@@ -6109,6 +6106,13 @@ function openReactPop(msgEl) {
   reactPop.appendChild(qb)
   // 1202：她的语音条，长按「转文字」／「收起」
   const vn = msgEl.querySelector('.vnote')
+  if (msgEl._voiceToggle) {
+    const isV = msgEl._isVoice()
+    const tb2 = document.createElement('button'); tb2.type = 'button'; tb2.className = 'react-quote'; tb2.title = isV ? '转文字' : '变回语音'; tb2.dataset.label = isV ? '转文字' : '语音'
+    tb2.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>'
+    tb2.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); msgEl._voiceToggle() })
+    reactPop.appendChild(tb2)
+  }
   if (vn && vn._toggleText) {
     const shown = vn._textShown()
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'react-quote'; tb.title = shown ? '收起文字' : '转文字'; tb.dataset.label = shown ? '收起' : '转文字'
