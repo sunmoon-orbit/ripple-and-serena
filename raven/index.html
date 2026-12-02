@@ -803,6 +803,12 @@
   .vnote-wave { flex: 1; height: 14px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); opacity: .35; border-radius: 2px; mask: linear-gradient(90deg, #000 0 100%); }
   .vnote-bar.playing .vnote-wave { opacity: .8; animation: noteBlink 1.2s infinite; }
   .vnote-sec { font-size: 12.5px; opacity: .75; font-variant-numeric: tabular-nums; }
+  /* 1202 她：「把我的语音条改得跟你一样」——圆钮＋跳动的小竖条，跟我的语音条同一个样子；颜色跟着她气泡的字色走 */
+  .vnote-bar .vnote-ico { width: 28px; height: 28px; background: currentColor; font-size: 0; }
+  .vnote-bar .vnote-ico svg { width: 12px; height: 12px; fill: var(--bg); }
+  .vnote-bar .vb-wave { flex: 1; }
+  .vnote-bar .vb-bar { background: currentColor; }
+  .vnote-bar.playing .vb-bar { animation: vb-bounce 1s infinite; opacity: .8; }
   #note-prev { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0 8px 6px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 13.5px; }
   #note-prev[hidden] { display: none; }
   #note-prev button { border: 0; border-radius: 99px; padding: 6px 12px; font: inherit; cursor: pointer; }
@@ -3368,19 +3374,22 @@ function buildVoiceNote(sec, text, heard, path) {
   const wrap = document.createElement('div'); wrap.className = 'vnote'
   const bar = document.createElement('button'); bar.type = 'button'; bar.className = 'vnote-bar'
   bar.style.width = Math.min(230, 90 + sec * 5) + 'px'
-  const ico = Object.assign(document.createElement('span'), { className: 'vnote-ico', textContent: '▶' })
-  bar.append(ico, Object.assign(document.createElement('span'), { className: 'vnote-wave' }), Object.assign(document.createElement('span'), { className: 'vnote-sec', textContent: sec + '″' }))
+  const ico = Object.assign(document.createElement('span'), { className: 'vnote-ico' })
+  const PLAY_I = '<svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>', PAUSE_I = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>', ERR_I = '<svg viewBox="0 0 24 24"><path d="M11 5h2v9h-2zM11 16h2v2h-2z"/></svg>'
+  ico.innerHTML = PLAY_I
+  const wave = document.createElement('div'); wave.className = 'vb-wave'; wave.innerHTML = Array(8).fill('<div class="vb-bar"></div>').join('')
+  bar.append(ico, wave, Object.assign(document.createElement('span'), { className: 'vnote-sec', textContent: sec + '″' }))
   const name = path.split('/').pop()
   let audio = null
   bar.addEventListener('click', e => {
     e.stopPropagation()
     if (!audio) {
       audio = new Audio(`/raven/uploads/${encodeURIComponent(name)}?token=${encodeURIComponent(localStorage.getItem('raven-token') || '')}`)
-      const off = () => { bar.classList.remove('playing'); ico.textContent = '▶' }
+      const off = () => { bar.classList.remove('playing'); ico.innerHTML = PLAY_I }
       audio.addEventListener('ended', off); audio.addEventListener('pause', off)
-      audio.addEventListener('error', () => { off(); ico.textContent = '!' })
+      audio.addEventListener('error', () => { off(); ico.innerHTML = ERR_I })
     }
-    if (audio.paused) { if (stopActiveTts) stopActiveTts(); audio.play().then(() => { bar.classList.add('playing'); ico.textContent = '❚❚' }).catch(() => { ico.textContent = '!' }) }
+    if (audio.paused) { if (stopActiveTts) stopActiveTts(); audio.play().then(() => { bar.classList.add('playing'); ico.innerHTML = PAUSE_I }).catch(() => { ico.innerHTML = ERR_I }) }
     else audio.pause()
   })
   // 转出来的字默认收着（1018 她要的），点「转文字」才展开，再点收回
