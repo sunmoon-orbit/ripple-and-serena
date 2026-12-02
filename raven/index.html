@@ -806,7 +806,7 @@
   /* 1202 她：「把我的语音条改得跟你一样」——圆钮＋跳动的小竖条，跟我的语音条同一个样子；颜色跟着她气泡的字色走 */
   .vnote-bar .vnote-ico { width: 28px; height: 28px; background: currentColor; font-size: 0; }
   .vnote-bar .vnote-ico svg { width: 12px; height: 12px; fill: var(--bg); }
-  .vnote-bar .vb-wave { flex: 1; }
+  .vnote-bar .vb-wave { flex: 1; justify-content: space-between; min-width: 0; }
   .vnote-bar .vb-bar { background: currentColor; }
   .vnote-bar.playing .vb-bar { animation: vb-bounce 1s infinite; opacity: .8; }
   #note-prev { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0 8px 6px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 13.5px; }
@@ -3377,7 +3377,8 @@ function buildVoiceNote(sec, text, heard, path) {
   const ico = Object.assign(document.createElement('span'), { className: 'vnote-ico' })
   const PLAY_I = '<svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>', PAUSE_I = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>', ERR_I = '<svg viewBox="0 0 24 24"><path d="M11 5h2v9h-2zM11 16h2v2h-2z"/></svg>'
   ico.innerHTML = PLAY_I
-  const wave = document.createElement('div'); wave.className = 'vb-wave'; wave.innerHTML = Array(8).fill('<div class="vb-bar"></div>').join('')
+  const wave = document.createElement('div'); wave.className = 'vb-wave'; const H = [6, 12, 16, 10, 14, 8, 12, 6, 15, 9, 13, 7]
+  wave.innerHTML = Array(Math.max(8, Math.min(22, Math.round(sec * 0.8) + 6))).fill(0).map((_, i) => `<div class="vb-bar" style="height:${H[i % H.length]}px;animation-delay:${(i % 5) * 0.07}s"></div>`).join('')
   bar.append(ico, wave, Object.assign(document.createElement('span'), { className: 'vnote-sec', textContent: sec + '″' }))
   const name = path.split('/').pop()
   let audio = null
