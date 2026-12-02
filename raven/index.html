@@ -3399,11 +3399,9 @@ function buildVoiceNote(sec, text, heard, path) {
   const extra = document.createElement('div'); extra.className = 'vnote-extra'; extra.hidden = true
   if (text) extra.appendChild(Object.assign(document.createElement('div'), { className: 'vnote-text', textContent: text }))
   if (heard) extra.appendChild(Object.assign(document.createElement('div'), { className: 'vnote-heard', textContent: '听到了：' + heard }))
-  if (extra.childNodes.length) {
-    const tg = Object.assign(document.createElement('button'), { type: 'button', className: 'vnote-toggle', textContent: '转文字' })
-    tg.addEventListener('click', e => { e.stopPropagation(); extra.hidden = !extra.hidden; tg.textContent = extra.hidden ? '转文字' : '收起' })
-    row.appendChild(tg)
-  }
+  // 1202 她：「转文字那个按钮要不要隐藏一下……直接摆在明面上不太好看」——收进长按菜单，像微信那样
+  if (extra.childNodes.length) wrap._toggleText = () => { extra.hidden = !extra.hidden; return !extra.hidden }
+  wrap._textShown = () => !extra.hidden
   wrap.append(row, extra)
   return wrap
 }
@@ -6109,6 +6107,15 @@ function openReactPop(msgEl) {
     setQuote(raw.replace(/\s+/g, ' ').trim().slice(0, 60) || '[贴图或附件]')
   })
   reactPop.appendChild(qb)
+  // 1202：她的语音条，长按「转文字」／「收起」
+  const vn = msgEl.querySelector('.vnote')
+  if (vn && vn._toggleText) {
+    const shown = vn._textShown()
+    const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'react-quote'; tb.title = shown ? '收起文字' : '转文字'; tb.dataset.label = shown ? '收起' : '转文字'
+    tb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>'
+    tb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); vn._toggleText() })
+    reactPop.appendChild(tb)
+  }
   // 收藏（1030 她要的：「能不能收藏你的语音条？」「或者文字？」）：我的她的都能收，和言叽共用一本，在首页「收藏」里翻
   if (typeof msgEl._favText === 'string' && !msgEl.classList.contains('call-record')) {
     const faved = favKeys.has(key)
