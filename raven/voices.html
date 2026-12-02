@@ -44,7 +44,7 @@
 <script>
 const TOKEN = (() => { try { return localStorage.getItem('raven-token') || '' } catch { return '' } })()
 const $ = (id) => document.getElementById(id)
-const ORDER = ['全部', '睡前故事', '每天一句英语', '铃声', '小乌鸦电台', '悄悄话', '其他']
+const ORDER = ['全部', '陪着你', '睡前故事', '每天一句英语', '铃声', '小乌鸦电台', '悄悄话', '其他']
 let items = [], cab = '全部'
 try { cab = localStorage.getItem('voices-cab') || '全部' } catch {}
 const when = (s) => { const d = new Date(s); return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日` }
