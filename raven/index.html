@@ -3456,7 +3456,13 @@ function maybeEgg(force = false) {
   setTimeout(bye, 7400)
 }
 function stripSoundTags(t) {
-  return String(t).replace(/\s*\[[\u4e00-\u9fff·]{1,8}\]/g, '').replace(/\s*\[(?:laughter|laughs?|sighs?|coughs?|crying|music|applause|background noise)[^\]]{0,20}\]/gi, '').trim()
+  // 1202 她截图：日文的 [笑い] 漏进气泡了——假名也算。整句只有一个声音标注时别留空气泡，笑就画个（笑）
+  const out = stripSoundTagsRaw(t)
+  if (out || !String(t).trim()) return out
+  return /笑|laugh/i.test(t) ? '（笑）' : '…'
+}
+function stripSoundTagsRaw(t) {
+  return String(t).replace(/\s*\[[\u3040-\u30ff\u4e00-\u9fff·]{1,8}\]/g, '').replace(/\s*\[(?:laughter|laughs?|sighs?|coughs?|crying|music|applause|background noise)[^\]]{0,20}\]/gi, '').trim()
 }
 function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, supplemental = false) {
   const el = document.createElement('div')
