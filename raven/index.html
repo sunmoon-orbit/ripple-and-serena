@@ -1317,6 +1317,12 @@
   .rv-egg.out { animation: rv-egg-out 600ms ease-in forwards; }
   @keyframes rv-egg-in { from { opacity: 0; transform: translateY(20px) scale(.7); } }
   @keyframes rv-egg-out { to { opacity: 0; transform: translateY(8px) scale(.92); } }
+  .rv-journey { display: block; position: relative; width: min(260px, 70vw); aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; margin: 6px 0; text-decoration: none !important; color: #f2ede4 !important; background: #222; }
+  .rv-journey img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0 !important; border-radius: 0 !important; max-width: none !important; }
+  .rv-journey-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.75)); display: flex; flex-direction: column; gap: 3px; }
+  .rv-journey-k { font-size: 11px; letter-spacing: .15em; opacity: .75; }
+  .rv-journey-t { font-size: 17px; font-weight: 600; }
+  .rv-journey-s { font-size: 12px; opacity: .8; }
   /* 1118 她转来「工具卡片」的帖子：我动了手，聊天里当场冒一张小卡片。[did:种类|一句话标题|内容] */
   .rv-did { position: relative; margin: 12px 0 4px; max-width: 320px; border: 1px solid var(--border); border-radius: 14px;
     background:
@@ -2564,6 +2570,15 @@ function renderDidCards(html) {
       + (k.go ? `<a class="rv-did-go" href="${k.go}">去看看 ›</a>` : '') + '<span class="rv-did-seal">阿言<br>手记</span></div>'
   })
 }
+// 1203 旅程卡：[journey:id|标题|副标题]，点开全屏看照片故事（journey.html）。封面是第一站的照片，下载在 uploads
+function renderJourneyCards(html) {
+  return html.replace(/\[journey:([\w-]{1,60})\|([^|\]]*)(?:\|([^\]]*))?\]/g, (_, id, title, sub) => {
+    const tk = encodeURIComponent(localStorage.getItem('raven-token') || '')
+    return `<a class="rv-journey" href="/raven/journey.html?id=${id}"><img src="/raven/uploads/journey-${id}-1.jpg?token=${tk}" alt="">`
+      + `<span class="rv-journey-cap"><span class="rv-journey-k">旅程 · 点开看</span><span class="rv-journey-t">${escHtml(title.trim())}</span>`
+      + (sub && sub.trim() ? `<span class="rv-journey-s">${escHtml(sub.trim())}</span>` : '') + '</span></a>'
+  })
+}
 // 1119：go 要写成 /raven/… 绝对路径，PURIFY 的 ALLOWED_URI_REGEXP 不认相对路径，href 会被吃掉，「去看看」点了没反应
 // 图标在消毒之后再塞（DOMPurify 会把模板里的 svg 子节点吃掉，1118 她截图图标是空的）
 function fillDidIcons(root) {
@@ -3504,7 +3519,7 @@ function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, suppl
       // 1120：代码框里的 [endpoints] 之类也被画成了 vtag，她复制命令时把 <span class="vtag"> 原样带进了配置文件。代码里不动
       const withTags = withStickers.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((seg, i) =>
         i % 2 ? seg : seg.replace(VOICE_TAG_RE, (_, t) => `<span class="vtag">${t}</span>`)).join('')
-      const rendered = renderDidCards(renderAlarmCards(renderAskCards(renderMusicCards(marked.parse(cjkBold(withTags))))))
+      const rendered = renderJourneyCards(renderDidCards(renderAlarmCards(renderAskCards(renderMusicCards(marked.parse(cjkBold(withTags)))))))
       body.innerHTML = DOMPurify.sanitize(rendered, PURIFY_OPTS)
       fillMusicIcons(body)
       fillAskCards(body)

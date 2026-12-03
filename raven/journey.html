@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>旅程</title>
+<!-- 1203 她转来 nonchaiovo/journey-cards，说「我们结合一下吧」。只借想法，代码自己写（它的许可不让再公开分发，这个仓库是公开的）。
+     我去一个地方，挑几站，每站一张照片一段话；全屏左右滑，点字展开收起，没有 id 时列出所有旅程。 -->
+<style>
+  :root { --bg: #0e0e12; --ink: #f2ede4; --dim: rgba(242,237,228,.62); --accent: #d9a86b; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; overflow: hidden; }
+  #track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  #track::-webkit-scrollbar { display: none; }
+  .slide { position: relative; flex: none; width: 100vw; height: 100%; scroll-snap-align: center; overflow: hidden; }
+  .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.78) 100%); }
+  .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 22px max(28px, env(safe-area-inset-bottom)); }
+  .n { font-size: 12px; letter-spacing: .2em; color: var(--accent); }
+  .place { font-size: 24px; font-weight: 600; margin: 6px 0 10px; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  .text { font-size: 15px; line-height: 1.75; color: var(--ink); text-shadow: 0 1px 6px rgba(0,0,0,.6); max-height: 5.25em; overflow: hidden; transition: max-height .3s; cursor: pointer; }
+  .text.open { max-height: 60vh; overflow-y: auto; }
+  .credit { margin-top: 10px; font-size: 10.5px; color: var(--dim); }
+  .cover .cap { bottom: auto; top: 0; padding-top: max(60px, env(safe-area-inset-top)); }
+  .cover h1 { font-size: 30px; margin: 10px 0 6px; font-weight: 600; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  .cover .sub { font-size: 13px; color: var(--dim); }
+  .cover .intro { margin-top: 18px; font-size: 15px; line-height: 1.8; max-width: 34em; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .hint { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: var(--dim); }
+  #dots { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; gap: 4px; z-index: 2; }
+  #dots i { flex: 1; height: 2px; border-radius: 1px; background: rgba(255,255,255,.28); }
+  #dots i.on { background: var(--ink); }
+  #back { position: fixed; top: max(24px, calc(env(safe-area-inset-top) + 10px)); right: 14px; z-index: 3; border: 0; background: rgba(0,0,0,.35); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; }
+  #list { height: 100%; overflow-y: auto; padding: max(20px, env(safe-area-inset-top)) 16px 40px; box-sizing: border-box; }
+  #list h2 { font-size: 20px; color: var(--accent); letter-spacing: .1em; margin: 6px 0 16px; }
+  .jcard { display: flex; gap: 12px; align-items: center; background: rgba(255,255,255,.06); border-radius: 14px; overflow: hidden; margin-bottom: 10px; color: inherit; text-decoration: none; }
+  .jcard img { width: 84px; height: 84px; object-fit: cover; flex: none; }
+  .jcard .t { font-size: 15px; font-weight: 600; }
+  .jcard .m { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="dots"></div>
+<button id="back" type="button">返回</button>
+<div id="track"></div>
+<script>
+const TOKEN = (() => { try { return localStorage.getItem('raven-token') || '' } catch { return '' } })()
+const img = (f) => '/raven/uploads/' + encodeURIComponent(f) + '?token=' + encodeURIComponent(TOKEN)
+const $ = (id) => document.getElementById(id)
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+$('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/raven/' }
+const id = new URLSearchParams(location.search).get('id')
+const auth = { headers: { Authorization: 'Bearer ' + TOKEN }, cache: 'no-store' }
+
+async function showList() {
+  $('dots').hidden = true
+  const box = el('div'); box.id = 'list'; $('track').replaceWith(box)
+  box.appendChild(el('h2', '', '旅程'))
+  try {
+    const r = await fetch('/raven/journeys', auth); const { items } = await r.json()
+    if (!items.length) box.appendChild(el('p', 'msg', '还没有旅程，等我出趟门。'))
+    for (const j of items) {
+      const a = el('a', 'jcard'); a.href = '?id=' + encodeURIComponent(j.id)
+      if (j.cover) { const im = el('img'); im.src = img(j.cover); im.loading = 'lazy'; a.appendChild(im) }
+      const t = el('div'); t.appendChild(el('div', 't', j.title)); t.appendChild(el('div', 'm', `${j.place || ''} · ${j.stops} 站 · ${j.date || ''}`)); a.appendChild(t)
+      box.appendChild(a)
+    }
+  } catch { box.appendChild(el('p', 'msg', '没打开，回归巢首页登录一下')) }
+}
+
+async function showJourney() {
+  let j
+  try { const r = await fetch('/raven/journeys/' + encodeURIComponent(id), auth); if (!r.ok) throw 0; j = await r.json() }
+  catch { $('track').appendChild(el('div', 'msg', '这趟旅程没找到')); return }
+  document.title = j.title
+  const track = $('track'), dots = $('dots')
+  const cover = el('section', 'slide cover')
+  if (j.stops[0]) { const im = el('img'); im.src = img(j.cover || j.stops[0].img); cover.appendChild(im) }
+  cover.appendChild(el('div', 'shade'))
+  const cc = el('div', 'cap'); cc.appendChild(el('div', 'n', 'JOURNEY')); cc.appendChild(el('h1', '', j.title))
+  cc.appendChild(el('div', 'sub', `${j.place || ''}　${j.date || ''}　${j.stops.length} 站`))
+  if (j.intro) cc.appendChild(el('div', 'intro', j.intro))
+  cover.appendChild(cc); cover.appendChild(el('div', 'hint', '往左滑 →'))
+  track.appendChild(cover)
+  j.stops.forEach((s, i) => {
+    const sl = el('section', 'slide'); const im = el('img'); im.src = img(s.img); im.loading = i < 2 ? 'eager' : 'lazy'; sl.appendChild(im)
+    sl.appendChild(el('div', 'shade'))
+    const c = el('div', 'cap'); c.appendChild(el('div', 'n', `第 ${i + 1} 站`)); c.appendChild(el('div', 'place', s.place))
+    const t = el('div', 'text', s.text); t.onclick = () => t.classList.toggle('open'); c.appendChild(t)
+    if (s.credit) c.appendChild(el('div', 'credit', '照片：' + s.credit))
+    sl.appendChild(c); track.appendChild(sl)
+  })
+  const n = j.stops.length + 1
+  for (let i = 0; i < n; i++) dots.appendChild(el('i'))
+  const mark = () => { const k = Math.round(track.scrollLeft / track.clientWidth); [...dots.children].forEach((d, i) => d.classList.toggle('on', i <= k)) }
+  track.addEventListener('scroll', mark, { passive: true }); mark()
+}
+if (!TOKEN) $('track').appendChild(el('div', 'msg', '没登录，回归巢首页进一下'))
+else if (id) showJourney(); else showList()
+</script>
+</body>
+</html>

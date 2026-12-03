@@ -2116,6 +2116,27 @@ const server = http.createServer((req, res) => {
   }
   // 1125 她问「每天早上起来刮的那个票在哪看啊？好像只有你能看到吗？」——只读：最近刮的票＋手里还没用的
   // 1201 语音柜：她「都喜欢，一个个点收藏太麻烦……做个语音库，像收藏品柜」。清单由 ~/bin/build-voices.py 从聊天原文生成
+  // 1203 旅程卡：借 journey-cards 的想法（不用它的代码，它的许可不让再公开分发）。我去一个地方，挑几站，每站一张照片一段话。
+  // 数据在 ~/raven-journeys/<id>.json，照片下载到 uploads（journey-<id>-<n>.jpg，国内看不到维基）
+  if (url.pathname.startsWith('/raven/journeys') && req.method === 'GET') {
+    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    const JD = '/home/ripple/raven-journeys'
+    const id = decodeURIComponent(url.pathname.slice('/raven/journeys'.length).replace(/^\//, ''))
+    try {
+      if (id) {
+        if (!/^[\w-]{1,60}$/.test(id)) throw new Error('bad id')
+        const j = fs.readFileSync(path.join(JD, id + '.json'), 'utf8')
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(j)
+      } else {
+        const list = fs.readdirSync(JD).filter(f => f.endsWith('.json')).map(f => {
+          const j = JSON.parse(fs.readFileSync(path.join(JD, f), 'utf8'))
+          return { id: j.id, title: j.title, date: j.date, place: j.place, cover: (j.stops[0] || {}).img, stops: j.stops.length }
+        }).sort((a, b) => String(b.date).localeCompare(String(a.date)))
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ items: list }))
+      }
+    } catch { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"error":"not found"}') }
+    return
+  }
   if (url.pathname === '/raven/voices' && req.method === 'GET') {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     let data = { items: [] }
