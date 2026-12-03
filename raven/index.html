@@ -1317,7 +1317,7 @@
   .rv-egg.out { animation: rv-egg-out 600ms ease-in forwards; }
   @keyframes rv-egg-in { from { opacity: 0; transform: translateY(20px) scale(.7); } }
   @keyframes rv-egg-out { to { opacity: 0; transform: translateY(8px) scale(.92); } }
-  .rv-journey { display: block; position: relative; width: 100%; max-width: 240px; box-sizing: border-box; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; margin: 6px 0; text-decoration: none !important; color: #f2ede4 !important; background: #222; }
+  .rv-journey { display: block; position: relative; width: 100%; max-width: 240px; box-sizing: border-box; background: #222 center / cover no-repeat; cursor: pointer; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; margin: 6px 0; text-decoration: none !important; color: #f2ede4 !important; background: #222; }
   .rv-journey img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0 !important; border-radius: 0 !important; max-width: none !important; }
   .rv-journey-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.75)); display: flex; flex-direction: column; gap: 3px; }
   .rv-journey-k { font-size: 11px; letter-spacing: .15em; opacity: .75; }
@@ -2084,7 +2084,7 @@ const PURIFY_OPTS = {
   ],
   ALLOWED_ATTR: [
     'src', 'alt', 'title', 'href', 'target', 'rel', 'class', 'style', 'align', 'loading',
-    'data-name', 'data-artist', 'data-reason', 'aria-label', 'points', 'x', 'y', 'viewBox', 'width', 'height', 'fill',
+    'data-name', 'data-artist', 'data-reason', 'data-jid', 'aria-label', 'points', 'x', 'y', 'viewBox', 'width', 'height', 'fill',
     'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'cx', 'cy', 'r', 'rx',
     'controls', 'preload',
   ],
@@ -2572,11 +2572,21 @@ function renderDidCards(html) {
 }
 // 1203 旅程卡：[journey:id|标题|副标题]，点开全屏看照片故事（journey.html）。封面是第一站的照片，下载在 uploads
 function renderJourneyCards(html) {
-  return html.replace(/\[journey:([\w-]{1,60})\|([^|\]]*)(?:\|([^\]]*))?\]/g, (_, id, title, sub) => {
-    const tk = encodeURIComponent(localStorage.getItem('raven-token') || '')
-    return `<a class="rv-journey" href="/raven/journey.html?id=${id}"><img src="/raven/uploads/journey-${id}-1.jpg?token=${tk}" alt="">`
-      + `<span class="rv-journey-cap"><span class="rv-journey-k">旅程 · 点开看</span><span class="rv-journey-t">${escHtml(title.trim())}</span>`
-      + (sub && sub.trim() ? `<span class="rv-journey-s">${escHtml(sub.trim())}</span>` : '') + '</span></a>'
+  // 1203 她：刚发出来时只有字没图、看完回来图又没了，长按也收藏不了。原来是 <a>＋<img>：
+  // img 会被「点图看大图」「多图叠成一摞」「max-height 280」这些图片规则抓走，<a> 长按又被浏览器的链接菜单抢了。
+  // 改成纯 div，封面在消毒之后用背景图补上，点一下才跳
+  return html.replace(/\[journey:([\w-]{1,60})\|([^|\]]*)(?:\|([^\]]*))?\]/g, (_, id, title, sub) =>
+    `<div class="rv-journey rv-jid-${id}" data-jid="${id}"><span class="rv-journey-cap"><span class="rv-journey-k">旅程 · 点开看</span><span class="rv-journey-t">${escHtml(title.trim())}</span>`
+    + (sub && sub.trim() ? `<span class="rv-journey-s">${escHtml(sub.trim())}</span>` : '') + '</span></div>')
+}
+function fillJourneyCards(root) {
+  const tk = encodeURIComponent(localStorage.getItem('raven-token') || '')
+  root.querySelectorAll('.rv-journey').forEach(c => {
+    const id = c.dataset.jid || ((c.className.match(/rv-jid-([\w-]+)/) || [])[1])
+    if (!id || c._jy) return
+    c._jy = true
+    c.style.backgroundImage = `url("/raven/uploads/journey-${id}-1.jpg?token=${tk}")`
+    c.addEventListener('click', e => { e.stopPropagation(); location.href = '/raven/journey.html?id=' + encodeURIComponent(id) })
   })
 }
 // 1119：go 要写成 /raven/… 绝对路径，PURIFY 的 ALLOWED_URI_REGEXP 不认相对路径，href 会被吃掉，「去看看」点了没反应
@@ -3523,7 +3533,7 @@ function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, suppl
       body.innerHTML = DOMPurify.sanitize(rendered, PURIFY_OPTS)
       fillMusicIcons(body)
       fillAskCards(body)
-      fillDidIcons(body)
+      fillDidIcons(body); fillJourneyCards(body)
       fillAlarmCards(body, String(msgId || ts), role === 'assistant' && save && Date.now() - ts < 10 * 60 * 1000)
       attachStickerFallback(body)
       enhanceCodeBlocks(body)
