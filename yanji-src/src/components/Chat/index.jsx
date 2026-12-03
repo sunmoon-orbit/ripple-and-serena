@@ -771,6 +771,19 @@ export default function Chat() {
       const inner = ledgerCtx?.inner
       const innerLine = inner ? [inner.thought ? `上次心里转着的一句：「${inner.thought.text}」` : '', (inner.open || []).length ? '还没说完／没做的：' + inner.open.map((o, i) => `${i + 1}. ${o.text}`).join('；') : ''].filter(Boolean).join('。') : ''
       dynParts.push(buildEmotionPrompt(emotionHints, innerLine))
+      // 1203 旅程卡：把现有的旅程 id 带上，言叽里的我才知道能发哪几张（十分钟缓存一次）
+      if (moonMemory?.apiToken) {
+        try {
+          const now = Date.now()
+          if (!window.__jyCache || now - window.__jyCache.at > 600000) {
+            const base = (moonMemory.baseUrl || 'https://memory.ravenlove.cc').replace(/\/+$/, '')
+            const r = await fetch(`${base}/raven/journeys`, { headers: { Authorization: `Bearer ${moonMemory.apiToken}` } })
+            window.__jyCache = { at: now, items: r.ok ? ((await r.json()).items || []) : [] }
+          }
+          const its = window.__jyCache.items
+          if (its.length) dynParts.push('【现有旅程】\n' + its.map((j) => `- [journey:${j.id}|${j.title}|${j.place || ''} · ${j.stops} 站]（${j.date || ''}）`).join('\n'))
+        } catch { /* 拿不到就不带 */ }
+      }
       if (timeAwarenessOn && hoursAway >= 2) {
         const h = Math.round(hoursAway)
         const span = h >= 24 ? `${Math.round(hoursAway / 24)} 天` : `${h} 小时`
