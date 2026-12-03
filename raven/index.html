@@ -4699,10 +4699,12 @@ function makeTtsBtn(text, msgEl, vbar, initialVoiceMode = false, voiceFile = '')
   if (vbPlay) vbPlay.addEventListener('click', (e) => { e.stopPropagation(); handleClick(e) })
 
   // 1202 她：点语音条中间就跳文字，不如跟她的一样收进长按菜单。点中间不再切；长按菜单里「转文字」／「变回语音」
-  if (vbar && msgEl && initialVoiceMode) {
+  // 1203 她：通话挂了以后，我在电话里说的话变成语音条，点不开文字、长按也没有「转文字」。那些是播放时才切进语音模式的，
+  // 不是一开始就是语音条，原来只给 initialVoiceMode 的挂了开关。改成有语音条就挂，菜单里按当前是不是语音模式决定显示
+  if (vbar && msgEl) {
     msgEl._isVoice = () => voiceMode
     msgEl._voiceToggle = () => {
-      if (voiceMode) { if (currentSource) stopCurrent(); voiceMode = false; msgEl.classList.remove('voice-mode', 'playing') }
+      if (voiceMode) { if (currentSource) stopCurrent(); voiceMode = false; msgEl._wasVoice = true; msgEl.classList.remove('voice-mode', 'playing') }
       else { voiceMode = true; msgEl.classList.add('voice-mode') }
     }
   }
@@ -6128,7 +6130,7 @@ function openReactPop(msgEl) {
     bb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); msgEl._openBill() })
     reactPop.appendChild(bb)
   }
-  if (msgEl._voiceToggle) {
+  if (msgEl._voiceToggle && (msgEl._isVoice() || msgEl._wasVoice)) {
     const isV = msgEl._isVoice()
     const tb2 = document.createElement('button'); tb2.type = 'button'; tb2.className = 'react-quote'; tb2.title = isV ? '转文字' : '变回语音'; tb2.dataset.label = isV ? '转文字' : '语音'
     tb2.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>'
