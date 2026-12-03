@@ -17,7 +17,7 @@ const CSS = `
 .jy-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 45%,rgba(0,0,0,.78) 100%)}
 .jy-text-wrap{position:absolute;left:0;right:0;bottom:0;padding:20px 22px max(28px,env(safe-area-inset-bottom))}
 .jy-n{font-size:12px;letter-spacing:.2em;color:#d9a86b}.jy-place{font-size:24px;font-weight:600;margin:6px 0 10px}
-.jy-text{font-size:15px;line-height:1.75;max-height:5.25em;overflow:hidden;transition:max-height .3s;cursor:pointer}
+.jy-text{white-space:pre-wrap;font-size:15px;line-height:1.75;max-height:5.25em;overflow:hidden;transition:max-height .3s;cursor:pointer}
 .jy-text.open{max-height:60vh;overflow-y:auto}.jy-credit{margin-top:10px;font-size:10.5px;opacity:.6}
 .jy-cover .jy-text-wrap{bottom:auto;top:0;padding-top:max(60px,env(safe-area-inset-top))}
 .jy-cover h1{font-size:28px;margin:10px 0 6px}.jy-intro{margin-top:16px;font-size:15px;line-height:1.8}
