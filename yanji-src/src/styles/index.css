@@ -1173,16 +1173,8 @@ a { text-decoration: none; color: inherit; }
 }
 .moments-history-btn:disabled { opacity: 0.55; }
 
-/* ===== Toast ===== */
-.toast {
-  position: fixed; bottom: 80px; left: 50%;
-  transform: translateX(-50%) translateY(10px);
-  background: var(--text); color: #fff;
-  padding: 8px 16px; border-radius: 100px;
-  font-size: 13px; z-index: 9999; opacity: 0;
-  transition: all 0.25s; pointer-events: none; white-space: nowrap;
-}
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* 1204 删掉一份没人用的旧 .toast：它带 opacity:0 和 position:fixed，压在新 toast 上，
+   弹出动画一结束就变回透明，还被挤到右下角——她：「闪一下就过去了，我有时候看不见」 */
 
 /* ===== 移动端 ===== */
 @media (max-width: 900px) {

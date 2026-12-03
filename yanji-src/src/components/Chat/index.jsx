@@ -440,7 +440,7 @@ export default function Chat() {
         }
         if (!r.ok) return
         useStore.getState().setLastBackupAt(Date.now())
-        showToast('已自动备份到服务器 ✓', 'success')
+        showToast('已自动备份到服务器 ✓', 'success', 5000)
       } catch {
         // 自动任务失败就留到下次进来重试；退回分享或下载会突然弹面板，还会把整份密钥带出服务器
       }
@@ -1648,7 +1648,7 @@ export default function Chat() {
         }
         const d = await r.json()
         useStore.getState().setLastBackupAt(Date.now())
-        showToast(`已备份到服务器 ✓ (${(d.size / 1024 / 1024).toFixed(1)}MB)`, 'success')
+        showToast(`已备份到服务器 ✓ (${(d.size / 1024 / 1024).toFixed(1)}MB)`, 'success', 5000)
         return
       } catch (e) {
         showToast(`服务器备份失败：${e.message}，改存到本地兜底…`, 'error', 10000)
