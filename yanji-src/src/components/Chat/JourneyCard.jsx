@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../../store'
 
 const CSS = `
-.jy-card{display:block;position:relative;width:min(260px,70vw);aspect-ratio:3/4;border-radius:14px;overflow:hidden;margin:6px 0;background:#222;color:#f2ede4;border:0;padding:0;cursor:pointer;text-align:left}
+.jy-card{display:block;position:relative;width:100%;max-width:240px;box-sizing:border-box;aspect-ratio:3/4;border-radius:14px;overflow:hidden;margin:6px 0;background:#222;color:#f2ede4;border:0;padding:0;cursor:pointer;text-align:left}
 .jy-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .jy-cap{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 12px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:3px}
 .jy-k{font-size:11px;letter-spacing:.15em;opacity:.75}.jy-t{font-size:17px;font-weight:600}.jy-s{font-size:12px;opacity:.8}
