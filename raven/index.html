@@ -5506,6 +5506,7 @@ async function transcribeAndSend(blob, forCall, wasAuto = false) {
   if (forCall && callActive) setCallStatus('正在听清你说的话…')
   const form = new FormData()
   form.append('audio', blob, 'audio.webm')
+  if (forCall && voiceBilingual) form.append('mix', '1')   // 1203：双语通话让 Omni 转写，英文词别被听成 turtle
   const controller = new AbortController()
   activeSttController = controller
   sttStartedAt = Date.now()
