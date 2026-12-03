@@ -10,6 +10,7 @@ import { useStore } from '../../store'
 import { useMessageSpeech } from './useMessageSpeech'
 import SpeechButton from './SpeechButton'
 import MusicCard from './MusicCard'
+import JourneyCard from './JourneyCard'
 import SharedMusicCard from './SharedMusicCard'
 import { shouldToggleMessageMeta } from './messageMetaToggle'
 import { applyInlineFx, stripUnknownAssistantTags } from '../../utils/moodFx'
@@ -217,7 +218,7 @@ function RunnableUserHtml({ source }) {
 }
 
 const STICKER_BASE = 'https://memory.ravenlove.cc/raven/stickers/'
-const MUSIC_TAG_RE = /\[music:[^\]]+\]/
+const MUSIC_TAG_RE = /\[(?:music|journey):[^\]]+\]/   // 1203 旅程卡也走这条拆分
 
 // ── make_file 工具生成的文件卡片 ────────────────────────────────────────────
 const FILE_MIME = {
@@ -347,10 +348,12 @@ function renderAssistantContent(content, isStreaming, reveal = false) {
   if (!MUSIC_TAG_RE.test(displayContent)) {
     return <MarkdownBlock html={parseMarkdown(displayContent)} enhance={!isStreaming} reveal={reveal} />
   }
-  const parts = displayContent.split(/(\[music:[^\]]+\])/)
+  const parts = displayContent.split(/(\[(?:music|journey):[^\]]+\])/)
   return (
     <>
       {parts.map((part, i) => {
+        const jm = part.match(/^\[journey:([\w-]{1,60})\|([^|\]]*)(?:\|([^\]]*))?\]$/)
+        if (jm) return <JourneyCard key={i} id={jm[1]} title={jm[2].trim()} sub={(jm[3] || '').trim()} />
         const m = part.match(/^\[music:([^\]]+)\]$/)
         if (m) {
           const [name, artist, reason] = m[1].split('|').map((s) => s.trim())

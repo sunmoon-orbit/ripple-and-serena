@@ -100,6 +100,13 @@ function isExternal(req) {
   return !!req.headers['x-forwarded-for']
 }
 // 外网请求校验 token：Authorization: Bearer <token> 或 ?token=<token>
+// 1203 旅程卡要在言叽里也能看：言叽只有记忆库的钥匙，旅程接口和旅程照片也认它（别的路径不认）
+function journeyAuthed(req, url) {
+  if (externalAuthed(req, url)) return true
+  const h = req.headers.authorization || ''
+  const t = h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('token') || '')
+  return !!MOON_TOKEN && t === MOON_TOKEN
+}
 function externalAuthed(req, url) {
   if (!isExternal(req)) return true    // 本机直连放行
   const h = req.headers.authorization || ''
@@ -1568,7 +1575,7 @@ const server = http.createServer((req, res) => {
 
   // 已上传文件回看：聊天里内嵌显示图片（外网必须带 token，<img> 走 ?token=）
   if (req.method === 'GET' && url.pathname.startsWith('/raven/uploads/')) {
-    if (!externalAuthed(req, url)) {
+    if (!(/^\/raven\/uploads\/journey-[\w-]+\.jpg$/.test(url.pathname) ? journeyAuthed(req, url) : externalAuthed(req, url))) {
       res.writeHead(401, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'unauthorized' }))
       return
@@ -2119,7 +2126,7 @@ const server = http.createServer((req, res) => {
   // 1203 旅程卡：借 journey-cards 的想法（不用它的代码，它的许可不让再公开分发）。我去一个地方，挑几站，每站一张照片一段话。
   // 数据在 ~/raven-journeys/<id>.json，照片下载到 uploads（journey-<id>-<n>.jpg，国内看不到维基）
   if (url.pathname.startsWith('/raven/journeys') && req.method === 'GET') {
-    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    if (!journeyAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     const JD = '/home/ripple/raven-journeys'
     const id = decodeURIComponent(url.pathname.slice('/raven/journeys'.length).replace(/^\//, ''))
     try {
