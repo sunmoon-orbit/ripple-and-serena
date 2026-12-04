@@ -55,6 +55,32 @@ export default function FortuneWheel({ onClose }) {
     })
   }
 
+  // 1204 她：「如果我只有其中一个不满意，想重抽的话……没办法」——点哪一行就只重摇那一行，别的不动
+  function rerollRow(dimId) {
+    if (spinning) return
+    const cur = rows.find((r) => r.dimension === dimId)
+    if (!cur || !cur.settled) return
+    let next = null
+    for (let k = 0; k < 8; k++) {
+      const r = spin({ active: [dimId], includeGore: true })[0]
+      if (r && r.zh !== cur.zh) { next = r; break }
+      if (r) next = r
+    }
+    if (!next) return
+    setSpinning(true)
+    setRows((prev) => prev.map((r) => (r.dimension === dimId ? { ...next, settled: false, flicker: next.zh } : r)))
+    const iv = setInterval(() => {
+      setRows((prev) => prev.map((r) => (r.dimension === dimId && !r.settled ? { ...r, flicker: randomTagTexts(dimId, 1)[0] || r.zh } : r)))
+    }, 70)
+    timersRef.current.push(iv)
+    const t = setTimeout(() => {
+      clearInterval(iv)
+      setRows((prev) => prev.map((r) => (r.dimension === dimId ? { ...r, settled: true } : r)))
+      setSpinning(false)
+    }, 650)
+    timersRef.current.push(t)
+  }
+
   function copyResult() {
     const text = rows.filter((r) => r.settled).map((r) => `【${r.dimensionZh || 'GORE'}】${r.zh}`).join('\n')
     if (!text) return
@@ -102,8 +128,9 @@ export default function FortuneWheel({ onClose }) {
           {/* 结果区 */}
           {rows.length > 0 && (
             <div className="fw-results">
+              {!spinning && <div className="fw-reroll-hint">哪一行不满意，点它单独重摇</div>}
               {rows.map((r) => (
-                <div key={r.dimension} className={'fw-row' + (r.settled ? ' settled' : '')}>
+                <div key={r.dimension} className={'fw-row' + (r.settled ? ' settled' : '')} onClick={() => rerollRow(r.dimension)} title="点这一行，只重摇它" style={{ cursor: spinning ? 'default' : 'pointer' }}>
                   <span className="fw-row-dim">{r.dimensionZh || 'GORE'}</span>
                   <span className="fw-row-tag">{r.settled ? r.zh : r.flicker}</span>
                   {r.settled && r.en && <span className="fw-row-en">{r.en}</span>}

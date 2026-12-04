@@ -4781,6 +4781,7 @@ body.mp-active .scroll-bottom-btn { bottom: 139px; }
 .fw-chip-gore { border-style: dashed; opacity: 0.7; }
 .fw-chip-gore.on { background: #8b2635; border-color: #8b2635; opacity: 1; }
 .fw-results { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.fw-reroll-hint { font-size: 11px; opacity: .6; margin-bottom: 4px; }
 .fw-row {
   display: flex; align-items: baseline; gap: 8px; padding: 8px 12px;
   border-radius: 10px; border: 1px solid var(--border); background: var(--bg-soft, rgba(0,0,0,0.03));
