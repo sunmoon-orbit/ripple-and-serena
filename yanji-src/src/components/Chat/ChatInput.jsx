@@ -361,12 +361,18 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
   }
 
   // 点：相册多选图片；长按：原来的文件选择（能选 txt/md 等文本附件）
-  function handleImageClick() {
-    imgPickRef.current?.click()
-  }
-  function handleFileLongPress(e) {
-    e?.preventDefault?.()
-    fileRef.current?.click()
+  // 1204 她：「言叽那边没办法发文件了？……难的是应该把那个发文件的位置塞在哪里」
+  // → 回形针点开一个小菜单：相册（只选图、可多选）／文件（txt、md 等，也能选图）
+  const [attachMenu, setAttachMenu] = useState(false)
+  useEffect(() => {
+    if (!attachMenu) return
+    const close = () => setAttachMenu(false)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [attachMenu])
+  function handleImageClick(e) {
+    e?.stopPropagation?.()
+    setAttachMenu((v) => !v)
   }
 
   // 压缩到 1280px JPEG：手机原图几 MB 的 base64 会撑爆 localStorage（~5MB 配额），
@@ -542,13 +548,19 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
       )}
       <div className="chat-input-row">
         <div className="chat-input-actions-left">
-          <button className="input-action-btn" title="添加图片（长按选文件）" onClick={handleImageClick} onContextMenu={handleFileLongPress}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <polyline points="21 15 16 10 5 21" />
-            </svg>
-          </button>
+          <div className="attach-menu-wrap">
+            <button className={'input-action-btn' + (attachMenu ? ' active' : '')} title="发图片或文件" onClick={handleImageClick}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+            </button>
+            {attachMenu && (
+              <div className="attach-menu" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => { setAttachMenu(false); imgPickRef.current?.click() }}>相册<small>可多选</small></button>
+                <button onClick={() => { setAttachMenu(false); fileRef.current?.click() }}>文件<small>txt、md 等</small></button>
+              </div>
+            )}
+          </div>
           <button
             className={'input-action-btn' + (stickerOpen ? ' active' : '')}
             title="贴图"
