@@ -47,6 +47,7 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
   const [systemKeyboardMode, setSystemKeyboardMode] = useState(false)
   const textareaRef = useRef(null)
   const fileRef = useRef(null)
+  const imgPickRef = useRef(null)
   const pickerRef = useRef(null)
   const historyRef = useRef(null)
   const mediaRecRef = useRef(null)
@@ -359,7 +360,12 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 60)
   }
 
+  // 点：相册多选图片；长按：原来的文件选择（能选 txt/md 等文本附件）
   function handleImageClick() {
+    imgPickRef.current?.click()
+  }
+  function handleFileLongPress(e) {
+    e?.preventDefault?.()
     fileRef.current?.click()
   }
 
@@ -536,7 +542,7 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
       )}
       <div className="chat-input-row">
         <div className="chat-input-actions-left">
-          <button className="input-action-btn" title="添加图片" onClick={handleImageClick}>
+          <button className="input-action-btn" title="添加图片（长按选文件）" onClick={handleImageClick} onContextMenu={handleFileLongPress}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
               <circle cx="8.5" cy="8.5" r="1.5" />
@@ -625,6 +631,7 @@ export default function ChatInput({ onSend, disabled, onImageAdd, images, onImag
         />
       )}
       <AttachmentPicker ref={fileRef} onAttachment={file => file.kind === 'image' ? onImageAdd?.(file.dataUrl) : setAttachedTexts(prev => [...prev, { name: file.name, content: file.content }])} onError={message => showToast(message, 'error')} />
+      <AttachmentPicker imagesOnly ref={imgPickRef} onAttachment={file => file.kind === 'image' ? onImageAdd?.(file.dataUrl) : null} onError={message => showToast(message, 'error')} />
     </div>
   )
 }

@@ -1864,7 +1864,7 @@
       </button>
       <!-- 1003：原来一个 input 写 accept="image/*,*/*"，安卓（尤其 app 壳）看到 image/* 就只开相册，PDF 之类选不了。
            照圆桌拆成两个入口：照片走相册，文件走文件管理器 -->
-      <input type="file" id="image-input" style="display:none" accept="image/*">
+      <input type="file" id="image-input" style="display:none" accept="image/*" multiple>
       <input type="file" id="file-input" style="display:none">
       <button id="sticker-btn" aria-label="贴图">🐦</button>
       <!-- 1018：按住说话的语音条（她：「我们归巢还没有我发语音的功能！」） -->
@@ -6430,10 +6430,15 @@ async function shrinkImage(file) {
   } catch { return file }
 }
 
+// 1204 她：「压缩图片和拼图都可以多选，为什么聊天页面选图只能一张一张点呢」——图片选择器开了 multiple，
+// 一次选几张就按顺序一张张传（同时传会把她的流量和桥一起挤爆）
 async function onAttachPicked(e) {
-  const picked = e.target.files[0]
-  if (!picked) return
+  const list = [...(e.target.files || [])]
   e.target.value = ''
+  for (const f of list.slice(0, 9)) await uploadOneAttach(f)
+}
+async function uploadOneAttach(picked) {
+  if (!picked) return
 
   const box = document.getElementById('attach-preview')
   const busy = document.createElement('div')
