@@ -33,12 +33,19 @@ function displayTitle(c) {
 // 只处理几种我们自己的标记，其余照原文；不引入 markdown 渲染，免得旧对话里的代码/符号被误解析。
 const STICKER_BASE = 'https://memory.ravenlove.cc/raven/stickers/'
 const INLINE_RE = /\[sticker:([^\]\s]+)\]|!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)|\[附件:\s*([^\]]+)\]/g
+// 1204 她：「放大字体这些啥的，就没有显示」——旧对话里的 **粗体** 和 # 标题露着星号井号。
+// 只认这两样（成对的 ** 和行首 #），不上整套 markdown，代码和符号照旧原样。
+function boldify(str, keyBase) {
+  const parts = str.split(/\*\*([^*\n]+?)\*\*/g)
+  if (parts.length === 1) return [str]
+  return parts.map((t, j) => (j % 2 ? <strong key={keyBase + '-b' + j}>{t}</strong> : t)).filter((t) => t !== '')
+}
 function renderInline(line, keyBase) {
   const out = []
   let last = 0, i = 0, m
   INLINE_RE.lastIndex = 0
   while ((m = INLINE_RE.exec(line))) {
-    if (m.index > last) out.push(line.slice(last, m.index))
+    if (m.index > last) out.push(...boldify(line.slice(last, m.index), keyBase + '-' + i))
     if (m[1] || m[2]) {
       const src = m[1] ? (/^https?:\/\//.test(m[1]) ? m[1] : STICKER_BASE + m[1]) : m[2]
       out.push(<img key={keyBase + '-i' + i++} className="coread-inline-img" src={src} alt="贴图" loading="lazy" />)
@@ -48,7 +55,7 @@ function renderInline(line, keyBase) {
     }
     last = INLINE_RE.lastIndex
   }
-  if (last < line.length) out.push(line.slice(last))
+  if (last < line.length) out.push(...boldify(line.slice(last), keyBase + '-e'))
   return out
 }
 function renderContent(text) {
@@ -61,6 +68,8 @@ function renderContent(text) {
       {lines.map((ln, idx) => {
         const tr = /^[ \t]*>[ \t]?(.*)$/.exec(ln)
         if (tr) return <div key={idx} className="coread-translation">{renderInline(tr[1], 't' + idx)}</div>
+        const h = /^[ \t]*#{1,6}[ \t]+(.*)$/.exec(ln)
+        if (h) return <div key={idx} className="coread-line coread-heading"><strong>{renderInline(h[1].replace(/\*\*/g, ''), 'h' + idx)}</strong></div>
         return <div key={idx} className="coread-line">{ln ? renderInline(ln, 'l' + idx) : '\u00a0'}</div>
       })}
     </>
