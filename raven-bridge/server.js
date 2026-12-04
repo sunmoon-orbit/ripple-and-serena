@@ -440,6 +440,15 @@ function captureShowsBusy(capture) {
   return /…\s*\(\d+[smh]/.test(capture.split('\n').slice(-12).join('\n'))
 }
 
+// 1204 收藏评论：她在收藏底下写了一句，敲我一下（同贴图架：我在忙就不打断，空了从 GET 里看）
+function notifyFavComment(favId, text) {
+  try {
+    if (ccBusy() || ccAuthLook().blocked) return
+    const t = String(text || '').replace(/\s+/g, ' ').slice(0, 200)
+    tmuxSend(`【收藏·她评论了】第 ${favId} 条收藏下面她写：「${t}」　想回就 POST /raven/favorites/${favId}/comments {"author":"涟言","text":"…"}（带 X-Local-Token），不用在聊天里另回。`)
+  } catch {}
+}
+
 function ccBusy() { return captureShowsBusy(tmuxCapture()) }
 
 // 订阅断了/登录过期时（0930 阿颖：没续费那个月按想你键，CC 那边只回了一串 Anthropic 报错）：
@@ -1672,6 +1681,35 @@ const server = http.createServer((req, res) => {
   }
 
   // 收藏（1030）：长按收下的消息，和言叽共用记忆库那一本。GET|POST|DELETE /raven/favorites ／ PATCH|DELETE /raven/favorites/<id>
+  // 1204：记忆库在她评论收藏后回调这里（归巢、言叽两边都走记忆库，所以敲我放在这一处）
+  if (url.pathname === '/raven/internal/fav-comment' && req.method === 'POST') {
+    if (isExternal(req) || !localWriteAuthed(req)) { res.writeHead(401); res.end(); return }
+    let b = ''; req.on('data', c => { b += c; if (b.length > 5000) req.destroy() })
+    req.on('end', () => { try { const j = JSON.parse(b); notifyFavComment(j.fav_id, j.text) } catch {}; res.writeHead(204); res.end() })
+    return
+  }
+  // 1204：评论 GET|POST /raven/favorites/<id>/comments ／ DELETE /raven/favorites/comments/<cid>
+  const favCm = url.pathname.match(/^\/raven\/favorites\/(\d+)\/comments$/)
+  const favCd = url.pathname.match(/^\/raven\/favorites\/comments\/(\d+)$/)
+  if (favCm || favCd) {
+    if (!externalAuthed(req, url)) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'unauthorized' })); return }
+    const m = req.method
+    if (!(favCm ? ['GET', 'POST'] : ['DELETE']).includes(m)) { res.writeHead(405, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'method not allowed' })); return }
+    const headers = { Authorization: `Bearer ${MOON_TOKEN}` }
+    for (const h of ['content-type', 'content-length']) if (req.headers[h]) headers[h] = req.headers[h]
+    const path = favCm ? `/favorites/${favCm[1]}/comments` : `/favorites/comments/${favCd[1]}`
+    const up = http.request({ hostname: '127.0.0.1', port: 3210, method: m, headers, path }, r => {
+      let body = ''
+      r.on('data', c => { body += c })
+      r.on('end', () => {
+        res.writeHead(r.statusCode, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' })
+        res.end(body)
+      })
+    })
+    up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '收藏暂时打不开' })) })
+    req.pipe(up)
+    return
+  }
   const favMatch = url.pathname.match(/^\/raven\/favorites(?:\/(\d+))?$/)
   if (favMatch) {
     if (!externalAuthed(req, url)) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'unauthorized' })); return }

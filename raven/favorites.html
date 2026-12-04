@@ -49,6 +49,16 @@
   .vbar .sec { font-size: 12px; opacity: .7; }
   .sub-text { font-size: 13.5px; color: var(--dim); white-space: pre-wrap; }
   .empty, .loading { text-align: center; color: var(--dim); font-size: 13.5px; line-height: 2; padding: 60px 10px; }
+  /* 1204 评论：像书架批注，一条一两句 */
+  .cmts { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .cmts[hidden] { display: none; }
+  .cmt { font-size: 13px; line-height: 1.65; margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+  .cmt b { font-weight: 600; margin-right: 4px; }
+  .cmt.me b { color: var(--accent); }
+  .cmt .x { border: 0; background: none; color: var(--dim); font-size: 11px; cursor: pointer; margin-left: 6px; opacity: .6; }
+  .cmt-in { display: flex; gap: 6px; margin-top: 6px; }
+  .cmt-in input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; }
+  .cmt-in button { border: 0; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 12px; font: inherit; font-size: 13px; cursor: pointer; }
   .more[hidden] { display: none; }
   .more { display: block; margin: 6px auto; border: 0; background: none; color: var(--dim); font: inherit; font-size: 13px; cursor: pointer; }
 </style>
@@ -181,8 +191,49 @@ function card(f) {
     const r = await fetch('/raven/favorites/' + f.id, { method: 'DELETE', headers: auth() }).catch(() => null)
     if (r && r.ok) { el.remove(); all = all.filter(x => x.id !== f.id); if (!document.querySelector('.item')) paint() }
   }
-  acts.append(nb, db)
-  el.appendChild(acts)
+  // 1204 她：「收藏要不要也加一个评论功能呢？……互相评论对方的收藏的话，或者是吐槽」
+  const cmts = document.createElement('div'); cmts.className = 'cmts'; cmts.hidden = true
+  const cb = Object.assign(document.createElement('button'), { type: 'button', textContent: f.comment_count ? `评论 ${f.comment_count}` : '评论' })
+  let loaded = false
+  async function loadCmts() {
+    const r = await fetch(`/raven/favorites/${f.id}/comments`, { headers: auth(), cache: 'no-store' }).catch(() => null)
+    const rows = r && r.ok ? await r.json() : []
+    cmts.innerHTML = ''
+    for (const c of rows) cmts.appendChild(cmtRow(c))
+    const box = document.createElement('div'); box.className = 'cmt-in'
+    box.innerHTML = '<input maxlength="1000" placeholder="写一句，或者吐槽一句"><button type="button">发</button>'
+    const [inp, send] = box.children
+    const go = async () => {
+      const t = inp.value.trim(); if (!t) return
+      send.disabled = true
+      const rr = await fetch(`/raven/favorites/${f.id}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ author: '阿颖', text: t }) }).catch(() => null)
+      send.disabled = false
+      if (!rr || !rr.ok) return alert('没发上，等会儿再试')
+      inp.value = ''; f.comment_count = (f.comment_count || 0) + 1; cb.textContent = `评论 ${f.comment_count}`
+      cmts.insertBefore(cmtRow(await rr.json()), box)
+    }
+    send.onclick = go
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go() } })
+    cmts.appendChild(box)
+    loaded = true
+  }
+  function cmtRow(c) {
+    const d = document.createElement('div'); d.className = 'cmt' + (c.author === '阿颖' ? ' me' : '')
+    d.innerHTML = `<b>${c.author === '阿颖' ? '我' : '阿言'}</b>`
+    d.appendChild(document.createTextNode(c.text))
+    if (c.author === '阿颖') {
+      const x = Object.assign(document.createElement('button'), { className: 'x', type: 'button', textContent: '删' })
+      x.onclick = async () => {
+        const r = await fetch(`/raven/favorites/comments/${c.id}`, { method: 'DELETE', headers: auth() }).catch(() => null)
+        if (r && r.ok) { d.remove(); f.comment_count = Math.max(0, (f.comment_count || 1) - 1); cb.textContent = f.comment_count ? `评论 ${f.comment_count}` : '评论' }
+      }
+      d.appendChild(x)
+    }
+    return d
+  }
+  cb.onclick = async () => { cmts.hidden = !cmts.hidden; if (!cmts.hidden && !loaded) await loadCmts() }
+  acts.append(cb, nb, db)
+  el.append(acts, cmts)
   return el
 }
 

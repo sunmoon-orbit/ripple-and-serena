@@ -6453,3 +6453,13 @@ button:focus:not(:focus-visible) { outline: none; }
 .attach-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .attach-menu button small { font-size: 11px; color: var(--text-muted); }
 .attach-menu button:active, .attach-menu button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* 1204 收藏评论 */
+.fav-cmts { margin-top: 8px; border-top: 1px dashed var(--border-md); padding-top: 6px; }
+.fav-cmt { font-size: 13px; line-height: 1.65; margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+.fav-cmt b { font-weight: 600; margin-right: 4px; }
+.fav-cmt.me b { color: var(--accent, #b0705a); }
+.fav-cmt-x { border: 0; background: none; color: var(--text); opacity: .45; font-size: 11px; margin-left: 6px; }
+.fav-cmt-in { display: flex; gap: 6px; margin-top: 6px; }
+.fav-cmt-in input { flex: 1; min-width: 0; border: 1px solid var(--border-md); background: var(--card); color: var(--text); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; }
+.fav-cmt-in button { border: 0; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 12px; font: inherit; font-size: 13px; }

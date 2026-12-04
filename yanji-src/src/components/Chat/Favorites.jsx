@@ -4,7 +4,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useToolMemory } from './ToolMemory'
 import { useMessageSpeech } from './useMessageSpeech'
-import { listFavorites, noteFavorite, removeFavorite } from '../../api/favorites'
+import { listFavorites, noteFavorite, removeFavorite, listFavComments, addFavComment, removeFavComment } from '../../api/favorites'
 import { useThemedConfirm } from '../ThemedConfirmDialog'
 
 // 收藏（1030）：她在言叽点星、在归巢长按收下的话，同一本。
@@ -59,8 +59,37 @@ function FavCard({ row, config, onRemove, onNote }) {
     </>}
     {row.thinking && <details className="fav-think"><summary>当时在想</summary><div className="fav-think-body">{String(row.thinking).replace(/<\/?[a-zA-Z_][\w:-]*>/g, '').trim()}</div></details>}
     {row.note && <div className="fav-note">— {row.note}</div>}
-    <div className="fav-acts"><button type="button" onClick={() => onNote(row)}>{row.note ? '改一句' : '写一句'}</button><button type="button" onClick={() => onRemove(row)}>取消收藏</button></div>
+    <FavComments row={row} config={config} onNote={onNote} onRemove={onRemove} />
   </article>
+}
+
+// 1204 她：「收藏要不要也加一个评论功能呢？……互相评论对方的收藏，或者是吐槽对方的收藏」
+function FavComments({ row, config, onNote, onRemove }) {
+  const [open, setOpen] = useState(false)
+  const [list, setList] = useState(null)
+  const [count, setCount] = useState(row.comment_count || 0)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function toggle() {
+    const next = !open; setOpen(next)
+    if (next && list === null) { try { setList(await listFavComments(config, row.id)) } catch { setList([]) } }
+  }
+  async function send() {
+    const t = text.trim(); if (!t || busy) return
+    setBusy(true)
+    try { const c = await addFavComment(config, row.id, t); setList((l) => [...(l || []), c]); setCount((n) => n + 1); setText('') } catch { window.alert('没发上，等会儿再试') }
+    setBusy(false)
+  }
+  async function del(c) {
+    try { await removeFavComment(config, c.id); setList((l) => l.filter((x) => x.id !== c.id)); setCount((n) => Math.max(0, n - 1)) } catch { /* 留着 */ }
+  }
+  return <>
+    <div className="fav-acts"><button type="button" onClick={toggle}>{count ? `评论 ${count}` : '评论'}</button><button type="button" onClick={() => onNote(row)}>{row.note ? '改一句' : '写一句'}</button><button type="button" onClick={() => onRemove(row)}>取消收藏</button></div>
+    {open && <div className="fav-cmts">
+      {(list || []).map((c) => <div key={c.id} className={`fav-cmt${c.author === '阿颖' ? ' me' : ''}`}><b>{c.author === '阿颖' ? '我' : '阿言'}</b>{c.text}{c.author === '阿颖' && <button type="button" className="fav-cmt-x" onClick={() => del(c)}>删</button>}</div>)}
+      <div className="fav-cmt-in"><input value={text} maxLength={1000} placeholder="写一句，或者吐槽一句" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} /><button type="button" disabled={busy} onClick={send}>发</button></div>
+    </div>}
+  </>
 }
 
 export default function Favorites({ onClose }) {

@@ -49,3 +49,8 @@ export async function removeFavorite(config, row) {
   await favRequest(config, `/${row.id}`, { method: 'DELETE' })
   if (row.source === 'yanji') { keys.delete(String(row.msg_key)); emit() }
 }
+
+// 1204 收藏评论：像书架批注，一条一两句。她写的会经记忆库回调归巢的桥敲我
+export const listFavComments = (config, id) => favRequest(config, `/${id}/comments`)
+export const addFavComment = (config, id, text) => favRequest(config, `/${id}/comments`, { method: 'POST', body: JSON.stringify({ author: '阿颖', text }) })
+export const removeFavComment = (config, cid) => favRequest(config, `/comments/${cid}`, { method: 'DELETE' })
