@@ -101,6 +101,7 @@ function quiz(e) {
   return box
 }
 
+function capDay(iso) { const d = new Date(new Date(iso).getTime() + 8 * 3600e3); return isNaN(d) ? '' : `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日` }
 const AUTH = { Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || '') }
 const SUBS = {
   crow: '涟言自己写的本子。有的页写完就摊开；有的页还没想清楚，先锁着。锁着的那几页，正文不经任何接口下发，只在数据库和它的私有备份里，连这个页面都拿不到。哪天想清楚了，他会自己揭开。',
@@ -117,6 +118,10 @@ function writeCard() {
   const body = el('textarea'); body.placeholder = '想写什么都行，写得少也算一页'; body.maxLength = 6000
   const lock = el('label', 'lock'); const box = el('input'); box.type = 'checkbox'; box.style.width = 'auto'; box.style.margin = '0'
   lock.append(box, el('span', null, '上锁，出一道题让他猜'))
+  // 1205 时光胶囊（借 Serein 的「暗房」）：选一个日子，那天之前谁都打不开，连你自己也不行
+  const cap = el('label', 'lock'); const capDate = el('input'); capDate.type = 'date'; capDate.style.width = 'auto'; capDate.style.margin = '0'
+  capDate.min = new Date(Date.now() + 8 * 3600e3 + 86400e3).toISOString().slice(0, 10)
+  cap.append(el('span', null, '时光胶囊，到这天才打开：'), capDate)
   const quizBox = el('div'); quizBox.hidden = true
   const q = el('input'); q.placeholder = '题目（跟这一页有关的）'; q.maxLength = 200
   const a = el('input'); a.placeholder = '答案。几种说法用竖线隔开，中文英文的竖线都认：沙茶酱｜沙茶'; a.maxLength = 400
@@ -127,18 +132,18 @@ function writeCard() {
   const msg = el('div', 'msg')
   go.onclick = async () => {
     if (!title.value.trim() || !body.value.trim()) { msg.textContent = '标题和正文都要写一点。'; return }
-    if (box.checked && (!q.value.trim() || !a.value.trim())) { msg.textContent = '上锁的页要有题目和答案。'; return }
+    if (box.checked && !capDate.value && (!q.value.trim() || !a.value.trim())) { msg.textContent = '上锁的页要有题目和答案。'; return }
     go.disabled = true; msg.textContent = ''
     try {
       const r = await fetch('/raven/journal/write', { method: 'POST', headers: { 'Content-Type': 'application/json', ...AUTH },
-        body: JSON.stringify({ title: title.value, content: body.value, sealed: box.checked, question: q.value, answers: a.value, hint: h.value }) })
+        body: JSON.stringify({ title: title.value, content: body.value, sealed: box.checked || !!capDate.value, question: q.value, answers: a.value, hint: h.value, open_at: capDate.value || undefined }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) { msg.textContent = d.error || '没写进去，稍后再试。'; return }
       load()
     } catch { msg.textContent = '没写进去，稍后再试。' }
     finally { go.disabled = false }
   }
-  card.append(title, body, lock, quizBox, go, msg)
+  card.append(title, body, lock, quizBox, cap, go, msg)
   return card
 }
 
@@ -147,6 +152,12 @@ function myPage(e) {
   const page = el('article', 'page')
   page.appendChild(el('h2', null, e.title))
   const meta = el('div', 'meta', fmt(e.created_at))
+  if (e.capsule) {
+    const t = el('span', 'tag', '时光胶囊 · ' + capDay(e.open_at) + ' 打开'); t.style.color = 'var(--seal)'; meta.appendChild(t)
+    page.appendChild(meta)
+    page.appendChild(el('div', 'hint', '还没到日子，连你自己也看不到。到 ' + capDay(e.open_at) + ' 那天，它会自己打开。'))
+    return page
+  }
   if (e.sealed) { const t = el('span', 'tag', e.unlocked_at ? '锁着 · 他答对过' : '锁着'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
   else if (e.revealed_at) meta.appendChild(el('span', 'tag revealed', '揭开于 ' + fmt(e.revealed_at)))
   page.appendChild(meta)
@@ -213,10 +224,15 @@ async function load() {
       const page = el('article', 'page')
       page.appendChild(el('h2', null, e.title))
       const meta = el('div', 'meta', fmt(e.created_at))
-      if (e.sealed) { const t = el('span', 'tag', '封存中'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
+      if (e.capsule) { const t = el('span', 'tag', '时光胶囊'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
+      else if (e.sealed) { const t = el('span', 'tag', '封存中'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
       else if (e.revealed_at) meta.appendChild(el('span', 'tag revealed', '揭开于 ' + fmt(e.revealed_at)))
       page.appendChild(meta)
-      if (e.sealed) {
+      if (e.capsule) {
+        const s = el('div', 'sealed'); s.innerHTML = LOCK
+        s.appendChild(el('span', null, '时光胶囊。' + capDay(e.open_at) + ' 那天它自己打开，在那之前谁都看不到，他也不行。'))
+        page.appendChild(s)
+      } else if (e.sealed) {
         const s = el('div', 'sealed'); s.innerHTML = LOCK
         s.appendChild(el('span', null, '这一页还锁着。他还没想好怎么说，等他自己揭开。'))
         page.appendChild(s)

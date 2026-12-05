@@ -1885,6 +1885,7 @@ const server = http.createServer((req, res) => {
         author: '阿颖', title: String(b.title || '').slice(0, 80), content: String(b.content || '').slice(0, 6000),
         visibility: sealed ? 'sealed' : 'public',
         ...(sealed ? { question: String(b.question || '').slice(0, 200), answers: String(b.answers || '').slice(0, 400), hint: String(b.hint || '').slice(0, 200) } : {}),
+        ...(b.open_at ? { open_at: String(b.open_at).slice(0, 40) } : {}),   // 1205 时光胶囊
       })
         .then(r => { res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(r.data)) })
         .catch(() => { res.writeHead(500); res.end('{}') })
