@@ -1846,6 +1846,8 @@
       <div class="tool"><button id="cc-settings-open" title="CC 设置" aria-label="模型与 CLAUDE.md 设置" style="background:none;border:0;color:var(--text-dim);padding:5px;cursor:pointer">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--bg)"/><circle cx="15" cy="17" r="3" fill="var(--bg)"/></svg>
       </button><span>设置</span></div>
+      <div class="tool"><button id="oh-btn" type="button" aria-label="单手键盘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7.5 14h9"/></svg></button><span id="oh-btn-label">单手键盘</span></div>
+      <div class="tool"><button id="oh-set-btn" type="button" aria-label="键盘设置"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.2"/></svg></button><span>键盘设置</span></div>
       <div class="tool"><button id="move-btn" title="搬家（导出/导入本机数据）" aria-label="搬家">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <!-- 搬家按钮换成「箱子」图标：原来是小房子，和新加的回首页小房子撞了（0926） -->
@@ -1874,7 +1876,14 @@
         <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
       </button>
     </div>
+    <!-- 1206 自带单手键盘（她：「言叽那边有那个自带的输入，但是归巢没有」「我的输入法最近大概可能有点不堪入目」）
+         bvsden/onehand-keyboard，复制在 vendor/onehand（AGPL，见那里的 LICENSE）。学的词只存在这个页面里，不进手机输入法 -->
+    <onehand-keyboard id="oh-kb" for="#chat-input"></onehand-keyboard>
   </div>
+  <dialog id="oh-settings-dlg" style="width:min(520px,100vw);max-height:88dvh;padding:0;border:0;border-radius:20px">
+    <div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--ohs-bg,#f6f3ef)"><b>单手键盘设置</b><button type="button" id="oh-settings-done">完成</button></div>
+    <onehand-settings style="display:block;padding:0 16px 20px"></onehand-settings>
+  </dialog>
 
   <!-- TERMINAL -->
   <div id="terminal" class="panel">
@@ -7258,5 +7267,32 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   <p id="cc-settings-status" role="status" aria-live="polite"></p>
 </dialog>
 <script src="/raven/cc-settings.js?v=20261114-switch"></script>
+<script src="/raven/vendor/onehand/dist/onehand-keyboard.js?v=e4d91b8"></script>
+<script>
+// 1206 单手键盘：加号抽屉里开关，开着的时候点输入框就弹它，不弹手机输入法；学的词只存在本页
+;(() => {
+  const kb = document.getElementById('oh-kb'), inp = document.getElementById('chat-input')
+  if (!kb || !customElements.get('onehand-keyboard')) return
+  const KEY = 'raven-onehand'
+  let on = false; try { on = localStorage.getItem(KEY) === '1' } catch {}
+  const label = document.getElementById('oh-btn-label')
+  const isDark = () => { const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g); if (!m) return false; const [r, g, b] = m.map(Number); return (r * 299 + g * 587 + b * 114) / 1000 < 128 }
+  const paint = () => { label.textContent = on ? '单手：开' : '单手键盘'; kb.toggleAttribute('dark', isDark()) }
+  const closeMenu = () => { document.getElementById('attach-menu').hidden = true }
+  document.getElementById('oh-btn').addEventListener('click', () => {
+    on = !on; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {}
+    closeMenu(); paint()
+    if (on) kb.show(); else kb.hide()
+  })
+  // 开着的时候，点输入框就弹单手键盘（收起以后再点也会回来）
+  inp.addEventListener('pointerdown', () => { if (on && !kb.open) { paint(); kb.show() } })
+  const dlg = document.getElementById('oh-settings-dlg')
+  document.getElementById('oh-set-btn').addEventListener('click', () => { closeMenu(); dlg.showModal() })
+  document.getElementById('oh-settings-done').addEventListener('click', () => dlg.close())
+  // 设置页里点「量拇指」「拖动摆放」：关掉弹窗，键盘自己打开进对应模式
+  dlg.addEventListener('onehand-request', () => dlg.close())
+  paint()
+})()
+</script>
 </body>
 </html>
