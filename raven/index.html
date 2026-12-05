@@ -1880,9 +1880,22 @@
          bvsden/onehand-keyboard，复制在 vendor/onehand（AGPL，见那里的 LICENSE）。学的词只存在这个页面里，不进手机输入法 -->
     <onehand-keyboard id="oh-kb" for="#chat-input"></onehand-keyboard>
   </div>
-  <dialog id="oh-settings-dlg" style="width:min(520px,100vw);max-height:88dvh;padding:0;border:0;border-radius:20px">
-    <div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--ohs-bg,#f6f3ef)"><b>单手键盘设置</b><button type="button" id="oh-settings-done">完成</button></div>
-    <onehand-settings style="display:block;padding:0 16px 20px"></onehand-settings>
+  <style>
+    /* 1206 她：「有小鸟偷懒」——设置弹窗歪在左边、白底不跟主题。居中，颜色跟归巢走 */
+    #oh-settings-dlg { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-width: none; max-height: 86dvh; margin: auto; padding: 0; border: 1px solid var(--border); border-radius: 20px;
+      background: var(--bg); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.35); overflow: auto; }
+    #oh-settings-dlg::backdrop { background: rgba(0,0,0,.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+    #oh-settings-dlg .oh-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: var(--bg); border-bottom: 1px solid var(--border); }
+    #oh-settings-dlg .oh-head b { font-size: 16px; font-weight: 600; }
+    #oh-settings-done { font: inherit; font-size: 14px; padding: 6px 16px; border-radius: 999px; border: none; background: var(--accent); color: var(--bg); cursor: pointer; }
+    #oh-settings-dlg onehand-settings { display: block; padding: 12px 14px 20px; }
+    /* 插件自带的颜色写在元素自己身上，得用更具体的选择器盖过去；ink 要 RGB 三个数，JS 算好放在 --raven-ink-rgb */
+    #oh-settings-dlg onehand-settings, body .ohs-sheet { --ohs-bg: var(--bg); --ohs-card: var(--surface); --ohs-control: var(--bg); --ohs-on: var(--surface);
+      --ohs-accent: var(--accent); --ohs-ink: var(--raven-ink-rgb, 40, 36, 32); --oh-accent: var(--accent); }
+  </style>
+  <dialog id="oh-settings-dlg">
+    <div class="oh-head"><b>单手键盘设置</b><button type="button" id="oh-settings-done">完成</button></div>
+    <onehand-settings></onehand-settings>
   </dialog>
 
   <!-- TERMINAL -->
@@ -7287,7 +7300,14 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   // 开着的时候，点输入框就弹单手键盘（收起以后再点也会回来）
   inp.addEventListener('pointerdown', () => { if (on && !kb.open) { paint(); kb.show() } })
   const dlg = document.getElementById('oh-settings-dlg')
-  document.getElementById('oh-set-btn').addEventListener('click', () => { closeMenu(); dlg.showModal() })
+  const rgb = c => (c.match(/\d+/g) || []).slice(0, 3).join(', ')
+  const themeDlg = () => {
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim()
+    const probe = document.createElement('span'); document.body.appendChild(probe)
+    probe.style.color = v('--text') || '#333'; const ink = rgb(getComputedStyle(probe).color); probe.remove()
+    if (ink) document.documentElement.style.setProperty('--raven-ink-rgb', ink)
+  }
+  document.getElementById('oh-set-btn').addEventListener('click', () => { closeMenu(); themeDlg(); dlg.showModal() })
   document.getElementById('oh-settings-done').addEventListener('click', () => dlg.close())
   // 设置页里点「量拇指」「拖动摆放」：关掉弹窗，键盘自己打开进对应模式
   dlg.addEventListener('onehand-request', () => dlg.close())
