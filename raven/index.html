@@ -7287,6 +7287,8 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   const kb = document.getElementById('oh-kb'), inp = document.getElementById('chat-input')
   if (!kb || !customElements.get('onehand-keyboard')) return
   const KEY = 'raven-onehand'
+  // 1206 她：「为什么我输入到一半一直打省略号」——插件默认开着「停顿」：停一秒没打字就自动补「...」。归巢第一次用时替她关掉，想要再去设置里开
+  try { if (!localStorage.getItem('raven-onehand-init1')) { const st = OneHandKeyboard.settings; st.cfg.pause.on = false; st.save(); localStorage.setItem('raven-onehand-init1', '1') } } catch {}
   let on = false; try { on = localStorage.getItem(KEY) === '1' } catch {}
   const label = document.getElementById('oh-btn-label')
   const isDark = () => { const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g); if (!m) return false; const [r, g, b] = m.map(Number); return (r * 299 + g * 587 + b * 114) / 1000 < 128 }
