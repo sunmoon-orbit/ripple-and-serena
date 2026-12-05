@@ -34,7 +34,7 @@
   .quiz button { font: inherit; font-size: 13.5px; padding: 7px 14px; border-radius: 9px; border: none; background: var(--seal); color: #fff; }
   .quiz button:disabled { opacity: .5; }
   .msg { font-size: 12px; color: var(--dim); margin-top: 6px; min-height: 1em; }
-  .hint-btn { margin-top: 6px; background: none; border: none; padding: 2px 0; color: var(--seal); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+  .hint-btn, .quiz .hint-btn { margin-top: 6px; background: none; border: none; padding: 2px 0; color: var(--seal); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
   .hint { font-size: 12px; color: var(--faint); margin: 10px 0 6px; }
   .answers { font-size: 12px; color: var(--faint); margin: 6px 0; overflow-wrap: anywhere; }
   .empty, .err { text-align: center; color: var(--dim); font-size: 13px; padding: 40px 0; }
@@ -48,6 +48,27 @@
   .write .go:disabled { opacity: .5; }
   .mini { background: none; border: none; padding: 2px 0; margin-right: 14px; color: var(--seal); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
   .guess { font-size: 12.5px; color: var(--dim); line-height: 1.9; margin-top: 6px; }
+  /* 1205 纸本子：旧纸、邮戳、乌鸦脚印落款、蜡封（她纠结可爱还是高级，我定的：偏高级留一点可爱） */
+  :root { --stamp: #a4553f; --wax: #8e3b33; --rule: rgba(138,106,74,.07); }
+  @media (prefers-color-scheme: dark) { :root { --stamp: #d08a6e; --wax: #9c4a40; --rule: rgba(201,167,124,.06); } }
+  body { background-image: radial-gradient(rgba(138,106,74,.05) 1px, transparent 1px); background-size: 4px 4px; }
+  .page { position: relative; border-radius: 4px 14px 14px 4px; padding: 20px 20px 16px 26px;
+    box-shadow: 0 1px 0 var(--line), 0 6px 18px -12px rgba(60,40,20,.35);
+    background-image: linear-gradient(90deg, transparent 13px, rgba(164,85,63,.18) 13px, rgba(164,85,63,.18) 14px, transparent 14px),
+      repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px); }
+  .page h2 { font-size: 17px; letter-spacing: .03em; padding-right: 64px; line-height: 1.5; }
+  .page .body { font-size: 15px; line-height: 2; letter-spacing: .02em; text-indent: 0; }
+  .stamp { position: absolute; top: 12px; right: 14px; width: 54px; height: 54px; border-radius: 50%;
+    border: 1.5px solid var(--stamp); color: var(--stamp); opacity: .78; transform: rotate(-9deg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; pointer-events: none; }
+  .stamp::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; border: 1px dashed currentColor; opacity: .6; }
+  .stamp b { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+  .stamp i { font-style: normal; font-size: 8.5px; letter-spacing: .12em; }
+  .foot { display: flex; justify-content: flex-end; margin-top: 10px; color: var(--faint); opacity: .8; }
+  .wax { flex: none; width: 34px; height: 34px; }
+  .sealed { align-items: center; padding: 8px 0 2px; }
+  .countdown { font-size: 12px; color: var(--seal); margin-top: 8px; letter-spacing: .04em; }
+  .countdown b { font-size: 18px; font-weight: 600; margin: 0 3px; }
 </style>
 </head>
 <body>
@@ -64,6 +85,23 @@ const fmt = iso => {
   return d.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+// 1205 纸本子装饰：页首邮戳、页尾乌鸦脚印、锁着的页盖蜡封、胶囊倒数
+const FOOT = '<svg width="34" height="26" viewBox="0 0 34 26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><g transform="translate(3 9) rotate(-12 6 8)"><path d="M6 9V2"/><path d="M6 9L1.5 4"/><path d="M6 9l4.5-5"/><path d="M6 9v4.5"/></g><g transform="translate(19 1) rotate(10 6 8)"><path d="M6 9V2"/><path d="M6 9L1.5 4"/><path d="M6 9l4.5-5"/><path d="M6 9v4.5"/></g></svg>'
+const WAX = '<svg class="wax" viewBox="0 0 40 40"><path d="M20 2c3 0 4 2.5 6.5 3.2S32 4.6 34 6.6s1.3 4.7 2 7.2S38 17 38 20s-2.4 3.8-3 6.4 0 5.3-2 7.2-4.5 1-7 1.8S23 38 20 38s-3.6-2.1-6.1-2.8-5.2.3-7.2-1.6-1-4.7-1.7-7.3S2 23 2 20s2.3-3.6 3-6.2-.5-5.3 1.5-7.2 4.7-1 7.3-1.7S17 2 20 2z" fill="var(--wax)"/><circle cx="20" cy="20" r="11" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.2"/><g stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"><path d="M20 21V13"/><path d="M20 21l-5-5"/><path d="M20 21l5-5"/><path d="M20 21v5"/></g></svg>'
+function stamp(iso) {
+  const d = new Date(new Date(iso).getTime() + 8 * 3600e3); if (isNaN(d)) return null
+  const s = el('div', 'stamp'); s.setAttribute('aria-hidden', 'true')
+  s.append(el('i', null, String(d.getUTCFullYear())), el('b', null, `${d.getUTCMonth() + 1}·${String(d.getUTCDate()).padStart(2, '0')}`), el('i', null, 'RAVEN'))
+  return s
+}
+function foot() { const f = el('div', 'foot'); f.innerHTML = FOOT; f.title = '涟言'; return f }
+function waxLine(text) { const s = el('div', 'sealed'); s.innerHTML = WAX; s.appendChild(el('span', null, text)); return s }
+function countdown(iso) {
+  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400e3)
+  const c = el('div', 'countdown'); if (days <= 0) return c
+  c.append('还有', el('b', null, String(days)), '天')
+  return c
+}
 // 答题开锁：答对了只对你打开（这一页对别人仍是封存），答错一天最多 5 次
 function quiz(e) {
   const box = el('div', 'quiz')
@@ -150,12 +188,14 @@ function writeCard() {
 // 她的本子：一页。正文她自己始终看得到；锁着的页多两样：看他猜过什么、揭开
 function myPage(e) {
   const page = el('article', 'page')
+  const st = stamp(e.created_at); if (st) page.appendChild(st)
   page.appendChild(el('h2', null, e.title))
   const meta = el('div', 'meta', fmt(e.created_at))
   if (e.capsule) {
     const t = el('span', 'tag', '时光胶囊 · ' + capDay(e.open_at) + ' 打开'); t.style.color = 'var(--seal)'; meta.appendChild(t)
     page.appendChild(meta)
-    page.appendChild(el('div', 'hint', '还没到日子，连你自己也看不到。到 ' + capDay(e.open_at) + ' 那天，它会自己打开。'))
+    page.appendChild(waxLine('还没到日子，连你自己也看不到。到 ' + capDay(e.open_at) + ' 那天，它会自己打开。'))
+    page.appendChild(countdown(e.open_at))
     return page
   }
   if (e.sealed) { const t = el('span', 'tag', e.unlocked_at ? '锁着 · 他答对过' : '锁着'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
@@ -222,6 +262,7 @@ async function load() {
     if (!entries.length) { list.appendChild(el('div', 'empty', '本子还是空的。')); return }
     for (const e of entries) {
       const page = el('article', 'page')
+      const st = stamp(e.created_at); if (st) page.appendChild(st)
       page.appendChild(el('h2', null, e.title))
       const meta = el('div', 'meta', fmt(e.created_at))
       if (e.capsule) { const t = el('span', 'tag', '时光胶囊'); t.style.color = 'var(--seal)'; meta.appendChild(t) }
@@ -229,17 +270,14 @@ async function load() {
       else if (e.revealed_at) meta.appendChild(el('span', 'tag revealed', '揭开于 ' + fmt(e.revealed_at)))
       page.appendChild(meta)
       if (e.capsule) {
-        const s = el('div', 'sealed'); s.innerHTML = LOCK
-        s.appendChild(el('span', null, '时光胶囊。' + capDay(e.open_at) + ' 那天它自己打开，在那之前谁都看不到，他也不行。'))
-        page.appendChild(s)
+        page.appendChild(waxLine('时光胶囊。' + capDay(e.open_at) + ' 那天它自己打开，在那之前谁都看不到，他也不行。'))
+        page.appendChild(countdown(e.open_at))
       } else if (e.sealed) {
-        const s = el('div', 'sealed'); s.innerHTML = LOCK
-        s.appendChild(el('span', null, '这一页还锁着。他还没想好怎么说，等他自己揭开。'))
-        page.appendChild(s)
+        page.appendChild(waxLine('这一页还锁着。他还没想好怎么说，等他自己揭开。'))
         if (e.answers) page.appendChild(el('div', 'answers', '你答对过。他填的全部答案：' + e.answers.join(' ／ ')))
         if (e.question) page.appendChild(quiz(e))
         else page.appendChild(el('div', 'hint', '这一页没有题。想看的话，去跟他申请。'))
-      } else page.appendChild(el('div', 'body', e.content || ''))
+      } else { page.appendChild(el('div', 'body', e.content || '')); page.appendChild(foot()) }
       list.appendChild(page)
     }
   } catch (err) {
