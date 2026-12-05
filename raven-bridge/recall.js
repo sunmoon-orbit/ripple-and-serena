@@ -7,7 +7,8 @@
 //   2. 语义＋关键词混合搜索（moon /memories/semantic，touch=0：只看不记激活）
 //   3. 类型：技术记录、规矩底本、交接信、亲密守则、梦不往聊天里浮
 //   4. 新鲜：两天内写的多半还在我上下文里，不浮
-//   5. 冷却：同一条 6 小时内不重复浮；一轮只浮一条
+//   5. 冷却：越浮越难再浮（1205）：30 天里浮过 0 次→6 小时，1 次→1 天，2 次→4 天，3 次以上→14 天；一轮只浮一条
+//      （借 Yinglianchun/Serein 的「已交付冷却」。查日志：#1005 一个月浮了 19 次、#136 16 次，6 小时冷却拦不住老面孔）
 //   6. 分数：相似度够高才浮
 //   7. 她的打分（1114）：她标过「翻错了／记忆本身错了」的那一条不再浮
 // 每一轮都记一行日志（recall-log.jsonl），我隔几天翻一遍调门槛。
@@ -23,13 +24,34 @@ const FRESH_MS = 48 * 3600e3
 const SKIP_TYPES = new Set(['tech', 'boot', 'handoff', 'deep', 'treasure', 'dream', 'window'])
 const TIMEOUT_MS = 2500
 
+const HIST_MS = 30 * 86400e3
 function loadState() {
-  try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) } catch { return { surfaced: {} } }
+  let st
+  try { st = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) } catch { st = { surfaced: {} } }
+  if (!st.hist) st.hist = seedHist()
+  return st
+}
+// 第一次升级时从日志补回过去 30 天的浮出记录，冷却立刻按真实次数算
+function seedHist() {
+  const hist = {}, cut = Date.now() - HIST_MS
+  try {
+    for (const line of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) {
+      if (!line.includes('"pick"')) continue
+      try { const d = JSON.parse(line); const t = Date.parse(d.at); if (d.pick && t > cut) (hist[d.pick] ||= []).push(t) } catch {}
+    }
+  } catch {}
+  return hist
+}
+function cooldownFor(st, id, now) {
+  const n = (st.hist[id] || []).filter(t => now - t < HIST_MS).length
+  return n <= 0 ? COOLDOWN_MS : n === 1 ? 86400e3 : n === 2 ? 4 * 86400e3 : 14 * 86400e3
 }
 function saveState(st) {
   // 只留最近的，别越攒越大
   const cut = Date.now() - 7 * 86400e3
   for (const [id, t] of Object.entries(st.surfaced)) if (t < cut) delete st.surfaced[id]
+  const hcut = Date.now() - HIST_MS
+  for (const [id, ts] of Object.entries(st.hist || {})) { const k = ts.filter(t => t > hcut); if (k.length) st.hist[id] = k; else delete st.hist[id] }
   try { fs.writeFileSync(STATE_FILE, JSON.stringify(st)) } catch {}
 }
 function log(entry) {
@@ -106,13 +128,15 @@ async function surface(text, search, now = Date.now(), out = null, no = blocked(
     if (no.has(String(r.id))) { why = 'marked'; continue }
     const created = new Date(String(r.created_at || '').replace(' ', 'T')).getTime()
     if (Number.isFinite(created) && now - created < FRESH_MS) { why = 'fresh'; continue }
-    if (st.surfaced[r.id] && now - st.surfaced[r.id] < COOLDOWN_MS) { why = 'cooldown'; continue }
+    const last = Math.max(st.surfaced[r.id] || 0, ...(st.hist[r.id] || [0]))
+    if (last && now - last < cooldownFor(st, r.id, now)) { why = 'cooldown'; continue }
     if ((r._sim || 0) < MIN_SIM) { why = 'low'; continue }   // 结果按综合分排，相似度不一定递减，往后接着看
     pick = r
     break
   }
   if (!pick) { log({ q: clip(q, 60), top, why }); return '' }
   st.surfaced[pick.id] = now
+  ;(st.hist[pick.id] ||= []).push(now)
   saveState(st)
   const at = new Date().toISOString()
   log({ at, q: clip(q, 60), top, pick: pick.id, sim: Math.round(pick._sim * 1000) / 1000, snippet: clip(pick.content, 90) })
