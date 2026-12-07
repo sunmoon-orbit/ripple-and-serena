@@ -2100,6 +2100,31 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ items }))
     return
   }
+  // 1207 她：「搜歌手搜不出来，换了好几个都」。听歌页原来让手机直连 music-api.gdstudio.xyz，
+  // 她那边常空（对方按 IP 限流、或手机网络到不了），kuwo/migu 也已经不支持了。改成桥代转：
+  // 只放行 search/url/pic/lyric 四种、白名单参数，搜索结果缓存 10 分钟，省得同一个词连打对方。
+  if (url.pathname === '/raven/gd' && req.method === 'GET') {
+    const TYPES = new Set(['search', 'url', 'pic', 'lyric'])
+    const KEYS = ['types', 'source', 'name', 'id', 'count', 'pages', 'br', 'size']
+    const q = new URLSearchParams()
+    for (const k of KEYS) { const v = url.searchParams.get(k); if (v != null && v.length <= 200) q.set(k, v) }
+    if (!TYPES.has(q.get('types') || '')) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end('{}'); return }
+    const key = q.toString()
+    globalThis.__gdCache = globalThis.__gdCache || new Map()
+    const hit = globalThis.__gdCache.get(key)
+    if (hit && Date.now() - hit.t < 10 * 60e3) { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(hit.body); return }
+    fetch('https://music-api.gdstudio.xyz/api.php?' + key, { headers: { 'User-Agent': 'Mozilla/5.0 raven-bridge' }, signal: AbortSignal.timeout(12000) })
+      .then(r => r.text().then(body => ({ ok: r.ok, body })))
+      .then(({ ok, body }) => {
+        if (ok && q.get('types') === 'search' && body.startsWith('[') && body.length > 2) {
+          globalThis.__gdCache.set(key, { t: Date.now(), body })
+          if (globalThis.__gdCache.size > 300) globalThis.__gdCache.delete(globalThis.__gdCache.keys().next().value)
+        }
+        res.writeHead(ok ? 200 : 502, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(ok ? body : '{}')
+      })
+      .catch(() => { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{}') })
+    return
+  }
   // 1129 通话里我直接放歌：POST /raven/music-cmd {action:'play'|'pause'|'resume'|'stop', name, artist, reason}（本机钥匙）。
   // 桥不管音频，只把指令用 ws 推给页面，页面走我们自己的播放器放。她没开着页面时指令就丢了（这是控制指令，不是要补发的消息）。
   if (url.pathname === '/raven/music-cmd' && req.method === 'POST') {

@@ -2121,8 +2121,9 @@ const PURIFY_OPTS = {
    界面：输入框上面一条迷你播放条（在版面里占位，不盖输入框）；点开是全屏歌词；
         加号抽屉里「听歌」打开听歌面板：选歌／涟言点的歌／歌单，和言叽同一份（记忆库 /music，经桥转发）。
    思路和接口照抄言叽的 MusicRoom / MiniPlayer / SongSearch，这里是单文件原生写法。 */
-const GD_API = 'https://music-api.gdstudio.xyz/api.php'
-const GD_SOURCES = ['netease', 'kuwo', 'joox', 'migu']
+// 1207 改走桥代转（她手机直连常搜不出）；kuwo、migu 对方已不支持，去掉
+const GD_API = '/raven/gd'
+const GD_SOURCES = ['netease', 'joox']
 const PLAY_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>'
 const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
 const BELL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
@@ -2920,7 +2921,7 @@ function rvRenderRoom() {
     const kw = body.querySelector('.rvr-search input').value.trim(); if (!kw) return
     rvRoom.keyword = kw; rvRoom.searching = true; rvRenderRoom()
     let found = [], src = 'netease'
-    for (const s of GD_SOURCES) { found = await gdSearch(kw, s, 10); if (found.length) { src = s; break } }
+    for (const s of GD_SOURCES) { found = await gdSearch(kw, s, 30); if (found.length) { src = s; break } }
     rvRoom.results = await Promise.all(found.map(async it => ({
       name: it.name || '未知曲目', artist: artistStr(it.artist) || '未知歌手', source: src,
       id: String(it.url_id || it.id || ''), pic_id: it.pic_id || '', lyric_id: String(it.lyric_id || it.id || ''),
