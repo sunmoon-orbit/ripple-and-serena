@@ -1,4 +1,5 @@
 name: Build Shiyu APK
+# 1207 拾羽壳。setup-android 偶发下载失败时，改这行注释再推一次即可重跑。
 
 on:
   push:
