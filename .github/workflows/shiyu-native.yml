@@ -23,10 +23,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
+      # setup-android@v3 在 Node 24 下会失败（言叽 10-31 那次也是），runner 自带 Android SDK，直接用它的 sdkmanager
       - name: Install SDK components
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          echo "sdk.dir=$ANDROID_HOME" > shiyu-native/local.properties
 
       - uses: gradle/actions/setup-gradle@v4
         with:
