@@ -3511,7 +3511,8 @@ function stripSoundTags(t) {
   return /笑|laugh/i.test(t) ? '（笑）' : '…'
 }
 function stripSoundTagsRaw(t) {
-  return String(t).replace(/\s*\[[\u3040-\u30ff\u4e00-\u9fff·]{1,8}\]/g, '').replace(/\s*\[(?:laughter|laughs?|sighs?|coughs?|crying|music|applause|background noise)[^\]]{0,20}\]/gi, '').trim()
+  // 1207 她发的歌曲卡片变成「…」：[music:歌名|歌手] 被当成转写的 [music] 声音标注删光了；music 后面带冒号的是点歌卡片，别删
+  return String(t).replace(/\s*\[[\u3040-\u30ff\u4e00-\u9fff·]{1,8}\]/g, '').replace(/\s*\[(?:laughter|laughs?|sighs?|coughs?|crying|music(?!:)|applause|background noise)[^\]]{0,20}\]/gi, '').trim()
 }
 function appendMsg(text, role, save = true, ts = Date.now(), msgId = null, supplemental = false) {
   const el = document.createElement('div')
