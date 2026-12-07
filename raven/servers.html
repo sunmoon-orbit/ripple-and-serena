@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>三台房子</title>
+<!-- 1207 她：「三台机子到期的那个网页……放在归巢的工具页里」。数据来自桥 /raven/server-status（~/bin/server-status.py 每 10 分钟刷）。 -->
+<style>
+  :root { --bg: #efe9df; --paper: #fbf8f1; --ink: #3a332b; --dim: #948a7c; --line: #e2d8c8; --accent: #b0705a; --warn: #c27a2c; --ok: #6f9e6f; --bad: #c25a5a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1a18; --paper: #2b2824; --ink: #e6dfd3; --dim: #8f877b; --line: #3a352f; --accent: #d39a84; --warn: #d9a05a; --ok: #8bbd8b; --bad: #d46a6a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'LXGW WenKai','Noto Serif SC','PingFang SC',system-ui,sans-serif; padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 17px; margin: 4px 0 4px; letter-spacing: 2px; }
+  .sub { font-size: 12px; color: var(--dim); margin-bottom: 14px; line-height: 1.7; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 12px; }
+  .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; } .dot.bad { background: var(--bad); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+  .grid div { color: var(--dim); } .grid b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--ok); }
+  .bar i.hi { background: var(--warn); } .bar i.vhi { background: var(--bad); }
+  .flag { margin-top: 10px; font-size: 12.5px; color: var(--warn); }
+  .exp { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; }
+  .exp b { color: var(--accent); }
+  .foot { text-align: center; font-size: 11.5px; color: var(--dim); margin-top: 8px; }
+  button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>三台房子</h1>
+  <div class="sub">活着没、盘和内存、要不要重启、什么时候到期。每 10 分钟刷一次。</div>
+  <div id="list">加载中…</div>
+  <div class="foot"><button id="reload">刷新</button><div id="stamp" style="margin-top:8px"></div></div>
+</div>
+<script>
+const AUTH = () => ({ Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || '') })
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e }
+function bar(pct) { const b = el('div', 'bar'), i = el('i', pct >= 90 ? 'vhi' : pct >= 75 ? 'hi' : ''); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); return b }
+async function load() {
+  const box = document.getElementById('list')
+  try {
+    const d = await fetch('/raven/server-status', { headers: AUTH(), cache: 'no-store' }).then(r => r.json())
+    const hs = d.hosts || []
+    if (!hs.length) { box.textContent = '还没有数据'; return }
+    box.textContent = ''
+    for (const h of hs) {
+      const c = el('div', 'card'), n = el('div', 'name'), dot = el('span', 'dot' + (h.ok ? '' : ' bad'))
+      n.append(dot, h.name); c.appendChild(n)
+      if (!h.ok) c.appendChild(el('div', 'flag', '连不上：' + (h.error || '未知')))
+      else {
+        const g = el('div', 'grid')
+        const cell = (k, v, p) => { const d1 = el('div', '', k); d1.appendChild(el('br')); d1.appendChild(el('b', '', v)); if (p != null) d1.appendChild(bar(p)); g.appendChild(d1) }
+        cell('磁盘', h.disk_pct + '%', h.disk_pct); cell('内存', h.mem_pct + '%', h.mem_pct)
+        cell('开机', Math.floor(h.uptime_s / 86400) + ' 天'); cell('可更新', h.upgradable + ' 个')
+        c.appendChild(g)
+        if (h.reboot_required) c.appendChild(el('div', 'flag', '⚠ 需要重启才能让更新生效'))
+      }
+      const x = el('div', 'exp')
+      if (h.expires) { x.append('到期 ', el('b', '', h.expires), `（还有 ${h.days_left} 天）`) } else x.textContent = h.note || ''
+      if (x.textContent) c.appendChild(x)
+      box.appendChild(c)
+    }
+    document.getElementById('stamp').textContent = '数据时间 ' + new Date((d.generated_at || 0) * 1000).toLocaleString('zh-CN', { hour12: false })
+  } catch { box.textContent = '没取到，稍后再试' }
+}
+document.getElementById('reload').onclick = load
+load()
+</script>
+</body>
+</html>
