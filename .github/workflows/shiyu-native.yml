@@ -1,0 +1,83 @@
+name: Build Shiyu APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'shiyu-native/**'
+      - '.github/workflows/shiyu-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Restore signing keystore
+        env:
+          KS_B64: ${{ secrets.YANJI_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > /tmp/yanji-release.p12
+            echo "YANJI_KEYSTORE_FILE=/tmp/yanji-release.p12" >> "$GITHUB_ENV"
+            echo "YANJI_KEYSTORE_PASS=android" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate launcher icon
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
+          for dpi in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            name="${dpi%%:*}"; size="${dpi##*:}"
+            mkdir -p "shiyu-native/app/src/main/res/mipmap-${name}"
+            convert shiyu/icon-512.png -resize "${size}x${size}" "shiyu-native/app/src/main/res/mipmap-${name}/ic_launcher.png"
+          done
+
+      - name: Build debug APK
+        working-directory: shiyu-native
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+
+      - name: Stage and verify APK
+        run: |
+          apk_path="$(find shiyu-native/app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          test -n "$apk_path" && test -s "$apk_path"
+          cp "$apk_path" shiyu.apk
+          ls -lh shiyu.apk
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+
+      - name: Publish to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shiyu-native-apk
+          name: 拾羽 APK
+          body: |
+            拾羽记忆库的安卓壳：里面装的是 GitHub Pages 上的拾羽网页，全屏打开，返回键在网页里后退。
+            下载 shiyu.apk 安装，需允许「未知来源」。以后新包直接覆盖安装。
+          files: shiyu.apk
+          fail_on_unmatched_files: true
+          overwrite_files: true
