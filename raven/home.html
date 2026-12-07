@@ -345,6 +345,15 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
 #usage-refresh.spinning { animation: spin-once 0.6s ease; color: var(--accent); }
 #usage-verdict { font-size: 12px; color: var(--text-dim); line-height: 1.6; margin-bottom: 10px; }
 #usage-verdict.warn { color: #d89b5c; }
+#srv-refresh { background: none; border: none; color: var(--text-dim); font-size: 15px; cursor: pointer; }
+.srv-row { padding: 9px 0; border-top: 1px solid var(--border, rgba(128,128,128,.18)); font-size: 12.5px; line-height: 1.7; }
+.srv-row:first-child { border-top: none; padding-top: 2px; }
+.srv-name { font-weight: 600; font-size: 13px; }
+.srv-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #8bbd8b; }
+.srv-dot.bad { background: #d46a6a; }
+.srv-meta { color: var(--text-dim); }
+.srv-flag { color: #d89b5c; }
+
 .ug-row { margin-bottom: 9px; }
 .ug-row:last-child { margin-bottom: 0; }
 .ug-head {
@@ -600,6 +609,14 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
       </div>
       <div id="usage-verdict">加载中…</div>
       <div id="usage-bars"></div>
+    </div>
+    <!-- 1207 三台房子的小卡片（她说「监控页做了不知道有啥用」→ 我定：只放她真会用的：活着没、磁盘内存、要不要重启、到期日倒数） -->
+    <div class="card wide" id="srv-card">
+      <div class="mem-header">
+        <div class="mem-label">三台房子</div>
+        <button id="srv-refresh" onclick="loadServers()" title="刷新">↻</button>
+      </div>
+      <div id="srv-list">加载中…</div>
     </div>
   </div>
 
@@ -1016,6 +1033,7 @@ function loadAll() {
   buildHeatmap()
   loadStats()
   loadUsage()
+  loadServers()
 }
 
 // 这些接口 2026-07-03 起外网访问要带 token（防偷看记忆/状态）
@@ -1268,6 +1286,37 @@ function ugToggleMore() {
   m.hidden = !m.hidden
   b.textContent = m.hidden ? '上下文、缓存、曜、DeepSeek ▾' : '收起 ▴'
   try { localStorage.setItem('raven-home-usage-open', m.hidden ? '0' : '1') } catch {}
+}
+async function loadServers() {
+  const el = document.getElementById('srv-list'); if (!el) return
+  try {
+    const d = await fetch('/raven/server-status', { headers: authHeaders(), cache: 'no-store' }).then(r => r.json())
+    const hs = d.hosts || []
+    if (!hs.length) { el.textContent = '还没有数据'; return }
+    el.textContent = ''
+    for (const h of hs) {
+      const row = document.createElement('div'); row.className = 'srv-row'
+      const name = document.createElement('div'); name.className = 'srv-name'
+      const dot = document.createElement('span'); dot.className = 'srv-dot' + (h.ok ? '' : ' bad')
+      name.append(dot, h.name)
+      const meta = document.createElement('div'); meta.className = 'srv-meta'
+      if (!h.ok) meta.textContent = '连不上：' + (h.error || '未知')
+      else {
+        const days = Math.floor(h.uptime_s / 86400)
+        const bits = [`磁盘 ${h.disk_pct}%`, `内存 ${h.mem_pct}%`, `开机 ${days} 天`, `可更新 ${h.upgradable} 个`]
+        meta.textContent = bits.join(' · ')
+        if (h.reboot_required) { const f = document.createElement('div'); f.className = 'srv-flag'; f.textContent = '⚠ 需要重启才能让更新生效'; row.appendChild(name); row.appendChild(meta); row.appendChild(f); }
+      }
+      if (!row.contains(name)) { row.appendChild(name); row.appendChild(meta) }
+      const tail = document.createElement('div'); tail.className = 'srv-meta'
+      tail.textContent = h.expires ? `到期 ${h.expires}（还有 ${h.days_left} 天）` : (h.note || '')
+      if (tail.textContent) row.appendChild(tail)
+      el.appendChild(row)
+    }
+    const t = document.createElement('div'); t.className = 'srv-meta'; t.style.marginTop = '6px'
+    t.textContent = '数据 ' + new Date((d.generated_at || 0) * 1000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' 更新，每 10 分钟刷一次'
+    el.appendChild(t)
+  } catch { el.textContent = '没取到，稍后再试' }
 }
 async function loadUsage() {
   const btn = document.getElementById('usage-refresh')

@@ -2094,6 +2094,22 @@ const server = http.createServer((req, res) => {
       .catch(() => { res.writeHead(503); res.end('{}') })
     return
   }
+  // 1207 服务器小卡片的数据：~/bin/server-status.py 每 10 分钟写 ~/raven-private/server-status.json（只读），这里原样给归巢。
+  // 到期日是她给的购买日（年付，明年同日）：44 家里 11/20、22 老房子 5/30，写死在这儿；甲骨文按量付费没有到期日。
+  if (url.pathname === '/raven/server-status' && req.method === 'GET') {
+    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    let data = { generated_at: 0, hosts: [] }
+    try { data = JSON.parse(fs.readFileSync(path.join(os.homedir(), 'raven-private', 'server-status.json'), 'utf8')) } catch {}
+    const EXPIRY = { nest: '2027-11-20', old: '2027-05-30' }
+    const now = Date.now()
+    for (const h of data.hosts || []) {
+      const ex = EXPIRY[h.id]
+      if (ex) { h.expires = ex; h.days_left = Math.ceil((new Date(ex + 'T00:00:00+08:00').getTime() - now) / 86400e3) }
+      else h.note = '按量付费，没有到期日（12-04 开通）'
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data))
+    return
+  }
   if (url.pathname === '/raven/drawer' && req.method === 'GET') {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     const items = loadDrawer().slice().sort((a, b) => b.id - a.id)
