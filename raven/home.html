@@ -105,6 +105,14 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
   border-color: rgba(255,255,255,.26);
   box-shadow: 0 8px 26px rgba(120,90,60,.10), inset 0 1px 0 rgba(255,255,255,.5);
 }
+
+/* 1208 液态玻璃（装修里的「首页卡片」开关，默认关）：卡片更透、亮边更细，折射由 liquid-glass.js 按每张卡的尺寸加 */
+#app.lg-home .tool-card, #app.lg-home .svc-row, #app.lg-home .card, #app.lg-home .stat-chip, #app.lg-home .glass {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 38%, transparent), color-mix(in srgb, var(--surface) 22%, transparent));
+  border: 1px solid rgba(255,255,255,.30);
+  box-shadow: 0 8px 22px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.10);
+  position: relative;
+}
 #wall-sheet { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 600;
   display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 10px; border-radius: 18px; max-width: calc(100vw - 24px); }
 #wall-sheet[hidden] { display: none; }
@@ -1726,6 +1734,24 @@ document.getElementById('wall-file').onchange = (ev) => {
 applyWall()
 </script>
 <script src="splash.js?v=20260929d"></script>
+<script src="liquid-glass.js?v=1"></script>
+<script>
+// 1208 首页卡片液态玻璃：开关在归巢「装修方案」里（localStorage raven-glass-home），默认关
+;(function () {
+  const KEY = 'raven-glass-home', SEL = '.tool-card, .svc-row, .card, .stat-chip, .glass'
+  const isOn = () => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
+  function run() {
+    const app = document.getElementById('app'); if (!app || !window.LiquidGlass) return
+    const on = isOn(), els = [...document.querySelectorAll(SEL)]
+    app.classList.toggle('lg-home', on)
+    if (on) LiquidGlass.apply(els, { bezel: 12, scale: 20, extra: 'blur(14px) saturate(1.7)' }); else LiquidGlass.clear(els)
+  }
+  window.__lgHome = run
+  setTimeout(run, 900); setTimeout(run, 3000)   // 卡片是陆续出来的，晚一点再补一遍
+  window.addEventListener('storage', e => { if (e.key === KEY) run() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(run, 300) })
+})()
+</script>
 <script>
 // 1129：通话中从聊天页「回首页」时，首页是盖在聊天页上面的一层（inlayer=1）。这时点「聊天」别在框里再开一个聊天页，收起这层就回去了
 if (/[?&]inlayer=1/.test(location.search) && window.parent !== window) {
