@@ -1410,6 +1410,7 @@
   .pal-cp-on, .pal-cp-auto, .pal-bt-auto { border: 1px solid var(--border); background: none; color: var(--text); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-family: inherit; cursor: pointer; }
   .pal-cp-on.on { background: var(--caramel); border-color: var(--caramel); color: var(--bg); }
   .pal-cp-sep { width: 1px; height: 14px; background: var(--border); }
+  .pal-bt-text { width: 92px; font: inherit; font-size: 13px; color: var(--text); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
   .pal-cp-color, .pal-bt-color { width: 30px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
   .pal-b-user { background: var(--bubble-user-bg); color: var(--bubble-user-text); border: 1px solid var(--bubble-user-border); }
   .pal-b-ai { background: var(--bubble-assistant-bg); color: var(--bubble-assistant-text); border: 1px solid var(--bubble-assistant-border); }
@@ -1814,7 +1815,7 @@
       <div class="pal-sheet">
         <div class="pal-head"><b>我的调色盘</b><span>改一下就能看见，只存在这台设备上</span></div>
         <div class="pal-grid"></div>
-        <div class="pal-cp pal-bt"><span>气泡文字</span><input type="color" class="pal-bt-color"><button type="button" class="pal-bt-auto"></button></div>
+        <div class="pal-cp pal-bt"><span>气泡文字</span><input type="color" class="pal-bt-color"><input type="text" class="pal-bt-text" maxlength="7" spellcheck="false" placeholder="#3a4045"><button type="button" class="pal-bt-auto"></button></div>
         <label class="pal-radius"><span>方</span><input type="range" class="pal-radius-in" min="0" max="24" step="1"><span>圆</span></label>
         <div class="pal-cp"><span>布丁手感</span><button type="button" class="pal-cp-on"></button><span class="pal-cp-sep"></span><span>焦糖色</span><input type="color" class="pal-cp-color"><button type="button" class="pal-cp-auto">跟强调色</button></div>
         <div class="pal-preview"><div class="pal-b pal-b-user">这是你</div><div class="pal-b pal-b-ai">这是我</div></div>
@@ -6803,6 +6804,7 @@ function palBtPaint() {
   const col = box.querySelector('.pal-bt-color'), btn = box.querySelector('.pal-bt-auto'); if (!col || !btn) return
   const set = palHex(palDraft.bubbleText)
   col.value = set || palReadable(palRgb(palDraft.assistantBubble))
+  const tx = box.querySelector('.pal-bt-text'); if (tx && document.activeElement !== tx) tx.value = set || ''
   btn.textContent = set ? '改回自动' : '自动'
   btn.classList.toggle('on', !set)
 }
@@ -6866,6 +6868,7 @@ function palClose(keep) {
   const btCol = box.querySelector('.pal-bt-color'), btAuto = box.querySelector('.pal-bt-auto')
   btCol?.addEventListener('input', e => { e.stopPropagation(); palDraft.bubbleText = btCol.value; palApply(palDraft); palBtPaint() })
   btAuto?.addEventListener('click', () => { delete palDraft.bubbleText; palApply(palDraft); palBtPaint() })
+  box.querySelector('.pal-bt-text')?.addEventListener('input', e => { e.stopPropagation(); const v = palHex(e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value); if (!v) return; palDraft.bubbleText = v; palApply(palDraft); if (btCol) btCol.value = v; box.querySelector('.pal-bt-auto').textContent = '改回自动' })
   box.querySelector('.pal-cancel').onclick = () => palClose(false)
   box.querySelector('.pal-reset').onclick = () => {
     try { localStorage.removeItem(PAL_KEY) } catch {}
