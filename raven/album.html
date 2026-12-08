@@ -53,6 +53,20 @@
     border-radius: 10px; font: inherit; font-size: 16px; resize: vertical; }
   textarea { min-height: 130px; line-height: 1.7; }
   .preview { max-width: 100%; max-height: 30dvh; display: block; margin: 0 auto; border-radius: 10px; }
+
+  /* 1208 液态玻璃试验（她刷到 liquidglass.onemorethink.dev 想抄；那套是 React+WebGL2，我们先走 SVG 位移滤镜＋backdrop-filter，Chromium 能跑）
+     只在「玻璃」开关打开时生效，默认页面不变。 */
+  body.glass .card { position: relative; }
+  body.glass .card .cap { position: absolute; left: 8px; right: 8px; bottom: 8px; border-radius: 16px; padding: 8px 12px 9px;
+    background: rgba(255,255,255,.14); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    border: 1px solid rgba(255,255,255,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 18px rgba(0,0,0,.18);
+    -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6); }
+  body.glass.glass-svg .card .cap { backdrop-filter: var(--lg-filter, blur(10px) saturate(1.6)); -webkit-backdrop-filter: var(--lg-filter, blur(10px) saturate(1.6)); }
+  body.glass .card .m { color: rgba(255,255,255,.8); }
+  body.glass .bar button { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.55); backdrop-filter: blur(8px) saturate(1.5); -webkit-backdrop-filter: blur(8px) saturate(1.5); }
+  body.glass .bar button.main { background: rgba(138,106,74,.55); color: #fff; }
+  body.glass { background: linear-gradient(160deg, #d9c9b3, #b7c4c9 55%, #c9b3b8) fixed; }
+  @media (prefers-color-scheme: dark) { body.glass { background: linear-gradient(160deg, #2a2420, #1e2a30 55%, #2c2026) fixed; } }
 </style>
 </head>
 <body>
@@ -62,6 +76,7 @@
   <div class="bar">
     <button class="main" id="btn-pick">从手机选照片</button>
     <button id="btn-trash">回收站</button>
+    <button id="btn-glass">玻璃：关</button>
   </div>
   <div id="err"></div>
   <div class="grid" id="grid"></div>
@@ -257,6 +272,52 @@ function syncMode() {
 $('btn-trash').onclick = () => { if (busy) return; trash = !trash; syncMode(); load(true) }
 $('btn-more').onclick = () => load(false)
 load(true)
+
+// ---- 液态玻璃试验（1208）：折射用 SVG feDisplacementMap，贴图在 canvas 里现画（只在边缘处偏移，像玻璃边） ----
+function glassMap(w, h, r, bezel) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d'), img = g.createImageData(w, h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // 到圆角矩形边的内距
+    const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r)
+    const dx = x + .5 - cx, dy = y + .5 - cy, out = Math.hypot(dx, dy)
+    const d = out > 0 ? r - out : Math.min(x + .5, w - x - .5, y + .5, h - y - .5)
+    let vx = 0, vy = 0
+    if (d < bezel) {
+      const k = Math.pow(1 - Math.max(d, 0) / bezel, 2)
+      let nx, ny
+      if (out > 0) { nx = dx / out; ny = dy / out }
+      else { const l = x + .5, rr = w - x - .5, t = y + .5, b = h - y - .5, m = Math.min(l, rr, t, b); nx = m === l ? -1 : m === rr ? 1 : 0; ny = m === t ? -1 : m === b ? 1 : 0 }
+      vx = -nx * k; vy = -ny * k   // 往里折
+    }
+    const i = (y * w + x) * 4
+    img.data[i] = 128 + vx * 127; img.data[i + 1] = 128 + vy * 127; img.data[i + 2] = 128; img.data[i + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  return c.toDataURL('image/png')
+}
+function applyGlass(on) {
+  document.body.classList.toggle('glass', on)
+  $('btn-glass').textContent = '玻璃：' + (on ? '开' : '关')
+  try { localStorage.setItem('raven-glass', on ? '1' : '0') } catch {}
+  if (!on) { document.body.classList.remove('glass-svg'); return }
+  // 等卡片有了再按真实尺寸做一份折射贴图；做不了就退回纯模糊，不影响使用
+  setTimeout(() => {
+    try {
+      if (!CSS.supports('backdrop-filter', 'url(#x)')) return
+      const cap = document.querySelector('.card .cap'); if (!cap) return
+      const w = Math.round(cap.offsetWidth), h = Math.round(cap.offsetHeight); if (w < 40 || h < 20) return
+      const url = glassMap(w, h, 16, 12)
+      let svg = document.getElementById('lg-svg')
+      if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'lg-svg'; svg.setAttribute('width', 0); svg.setAttribute('height', 0); svg.style.position = 'absolute'; document.body.appendChild(svg) }
+      svg.innerHTML = `<filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="${url}" x="0" y="0" width="${w}" height="${h}" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>`
+      document.documentElement.style.setProperty('--lg-filter', 'url(#lg) blur(2px) saturate(1.6) brightness(1.08)')
+      document.body.classList.add('glass-svg')
+    } catch (e) { console.warn('glass svg fallback', e) }
+  }, 600)
+}
+$('btn-glass').onclick = () => applyGlass(!document.body.classList.contains('glass'))
+try { if (localStorage.getItem('raven-glass') === '1' || /[?&]glass=1/.test(location.search)) applyGlass(true) } catch {}
 </script>
 </body>
 </html>
