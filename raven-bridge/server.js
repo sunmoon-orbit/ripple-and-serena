@@ -2100,7 +2100,7 @@ const server = http.createServer((req, res) => {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     let data = { generated_at: 0, hosts: [] }
     try { data = JSON.parse(fs.readFileSync(path.join(os.homedir(), 'raven-private', 'server-status.json'), 'utf8')) } catch {}
-    const EXPIRY = { nest: '2027-11-20', old: '2027-05-30' }
+    const EXPIRY = { nest: '2027-11-19', old: '2027-05-30' }
     const now = Date.now()
     for (const h of data.hosts || []) {
       const ex = EXPIRY[h.id]
