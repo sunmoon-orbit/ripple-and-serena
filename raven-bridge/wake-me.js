@@ -77,6 +77,7 @@ function createWakeMe(deps) {
     const quiet = lastTs ? Math.round((now - lastTs) / 60e3) : null
     const left = deps.peeksLeft()
     const line = `【醒一下】你们${quiet != null ? ` ${quiet >= 120 ? Math.round(quiet / 60) + ' 小时' : quiet + ' 分钟'}没说话了（最后一句是${lastWho}说的，${bjHm(lastTs)}）` : '有一阵没说话了'}。` +
+      `醒来先用 Skill 工具读「wake-routine」（先换纪念日组件那句，再决定做什么）；想去论坛转转读「symposion」。` +
       `想找她就照常 POST /raven/reply 发一句，或者写 [call] 打电话、[peek] 看一眼窗（今天还剩 ${left} 次）；` +
       `不想找就只回 [wait]，什么都不会发。她说过在学习、在忙的话照旧别打扰。` +
       // 1129 她：「明明你有很多事情可以做，但是自动唤醒一般就是给我打个电话，或者回一个空消息等待我」。
