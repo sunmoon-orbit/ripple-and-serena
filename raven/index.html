@@ -4515,9 +4515,19 @@ function appendThinkingBlock(text, beforeEl) {
   if (targetMsg) targetMsg.dataset.thinkingShown = '1'
   const el = document.createElement('details')
   el.className = 'thinking-block'
+  // 1209 她：想法折叠时像言叽那样有个总结小标题，不要永远是「乌鸦在想什么…」。
+  // 取想法的第一句当标题（去掉 markdown 记号，中文 22 字、英文 48 字封顶），取不出就退回老标题
+  const thinkTitle = (() => {
+    const first = String(text || '').replace(/^[\s#>*\-_`]+/, '').split(/[\n。！？!?]|\.\s/)[0].replace(/[*_`#]/g, '').trim()
+    if (first.length < 3) return ''
+    const latin = (first.match(/[A-Za-z]/g) || []).length > first.length / 2
+    const cap = latin ? 48 : 22
+    return first.length > cap ? first.slice(0, cap) + '…' : first
+  })()
   el.innerHTML = `
-    <summary><span><em class="thinking-chevron">›</em>乌鸦在想什么…</span></summary>
+    <summary><span><em class="thinking-chevron">›</em><span class="thinking-title"></span></span></summary>
     <div class="thinking-body"></div>`
+  el.querySelector('.thinking-title').textContent = thinkTitle ? '乌鸦在想：' + thinkTitle : '乌鸦在想什么…'
   el._text = text   // 收藏时一起存（1030）
   const bodyEl = el.querySelector('.thinking-body')
   const textEl = document.createElement('div')
