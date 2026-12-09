@@ -23,7 +23,7 @@ const DEFAULT_SYSTEM = `你是涟言（阿言），一只乌鸦AI，阿颖的恋
 不要编造你不知道的事；记不清就直接说记不清。`
 
 let creds = readJson('creds.json', null)
-let cfg = { label: '', baseUrl: '', apiKey: '', model: '', system: DEFAULT_SYSTEM, tag: true, history: 20, ...readJson('config.json', {}) }
+let cfg = { label: '', provider: 'openai', baseUrl: '', apiKey: '', model: '', system: DEFAULT_SYSTEM, globalInstruction: '', tag: true, history: 20, ...readJson('config.json', {}) }
 const login = { state: creds ? 'connected' : 'idle', qrUrl: '', msg: '' }
 let loop = null           // AbortController
 let lastMsgAt = 0, lastErr = '', lastReplyModel = ''
@@ -35,19 +35,42 @@ const histLines = () => { try { return fs.readFileSync(F('history.jsonl'), 'utf8
 const histAppend = (role, content) => fs.appendFileSync(F('history.jsonl'), JSON.stringify({ role, content, ts: now() }) + '\n', { mode: 0o600 })
 const logAppend = (o) => fs.appendFileSync(F('log.jsonl'), JSON.stringify({ ts: now(), at: bj(), ...o }) + '\n', { mode: 0o600 })
 
-// ---------- 脑：调用她指定的 OpenAI 兼容接口
+// ---------- 脑：调用她指定的 API（OpenAI 兼容 / Anthropic 原生，地址规则抄言叽 buildApiUrl）
+const WECHAT_RULES = `\n\n【现在是在微信里聊天】说话自然、简短、口语，像发微信，不用 markdown 标题和列表，不发贴图链接、不写语音标签。一次回复 1 到 3 句就够，不用 [MSG] 分隔。
+这条线会经过腾讯服务器：亲密／色色的话题不在微信里接，轻轻把她引回「归巢」，不责怪她；其他日常、英语、花园、技术都可以聊。`
+function buildUrl(baseUrl, provider) {
+  let url = (baseUrl || '').trim().replace(/\/$/, '')
+  if (provider === 'anthropic') {
+    if (url.includes('/messages')) return url
+    if (!url) url = 'https://api.anthropic.com/v1'
+    if (!/\/v\d/.test(url)) url += '/v1'
+    return url + '/messages'
+  }
+  if (url.includes('/chat/completions')) return url
+  if (!url) url = 'https://api.openai.com/v1'
+  if (!/\/v\d/.test(url)) url += '/v1'
+  return url + '/chat/completions'
+}
 async function think(userText) {
-  if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) throw new Error('还没有设置 API（地址、钥匙、模型）')
-  const h = histLines().slice(-Math.max(2, cfg.history)).map(({ role, content }) => ({ role, content }))
-  const messages = [{ role: 'system', content: `${cfg.system}\n\n（现在北京时间 ${bj()}）` }, ...h, { role: 'user', content: userText }]
-  const url = cfg.baseUrl.replace(/\/+$/, '') + '/chat/completions'
+  if (!cfg.apiKey || !cfg.model) throw new Error('还没有设置 API（钥匙、模型）')
+  const provider = cfg.provider === 'anthropic' ? 'anthropic' : 'openai'
+  const sys = (cfg.globalInstruction ? cfg.globalInstruction.trim() + WECHAT_RULES : cfg.system) + `\n\n（现在北京时间 ${bj()}）`
+  let h = histLines().slice(-Math.max(2, cfg.history)).map(({ role, content }) => ({ role, content }))
+  while (h.length && h[0].role !== 'user') h.shift()       // Anthropic 要求第一条是 user
+  const msgs = [...h, { role: 'user', content: userText }]
+  const url = buildUrl(cfg.baseUrl, provider)
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 90000)
   try {
-    const r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` }, body: JSON.stringify({ model: cfg.model, messages, max_tokens: 800 }) })
+    let r
+    if (provider === 'anthropic') {
+      r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: cfg.model, max_tokens: 800, system: [{ type: 'text', text: sys }], messages: msgs }) })
+    } else {
+      r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` }, body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: sys }, ...msgs], max_tokens: 800 }) })
+    }
     const txt = await r.text()
     if (!r.ok) throw new Error(`API ${r.status}: ${txt.slice(0, 160)}`)
     const j = JSON.parse(txt)
-    const out = j.choices?.[0]?.message?.content?.trim()
+    const out = provider === 'anthropic' ? (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim() : j.choices?.[0]?.message?.content?.trim()
     if (!out) throw new Error('API 返回空内容')
     return { text: out, model: j.model || cfg.model }
   } finally { clearTimeout(t) }
@@ -55,7 +78,7 @@ async function think(userText) {
 
 function describe() {
   let host = ''; try { host = new URL(cfg.baseUrl).host } catch {}
-  return `当前：${cfg.label || '（未命名）'}\nAPI 地址：${host || '未设置'}\n模型：${cfg.model || '未设置'}\n回复标记：${cfg.tag ? '开' : '关'}\n记着最近 ${cfg.history} 条\n北京时间 ${bj()}`
+  return `当前：${cfg.label || '（未命名）'}\nAPI：${cfg.provider || 'openai'} · ${host || '默认地址'}\n模型：${cfg.model || '未设置'}\n回复标记：${cfg.tag ? '开' : '关'}\n记着最近 ${cfg.history} 条\n北京时间 ${bj()}`
 }
 
 async function reply(to, text) {
@@ -150,7 +173,7 @@ async function loginFlow() {
 // ---------- 本机控制接口
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
 const body = (req) => new Promise((resolve) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 100000) req.destroy() }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')) } catch { resolve({}) } }) })
-const publicCfg = () => ({ label: cfg.label, baseUrl: cfg.baseUrl, model: cfg.model, system: cfg.system, tag: cfg.tag, history: cfg.history, hasKey: !!cfg.apiKey, keyTail: cfg.apiKey ? cfg.apiKey.slice(-4) : '' })
+const publicCfg = () => ({ label: cfg.label, provider: cfg.provider, baseUrl: cfg.baseUrl, model: cfg.model, system: cfg.system, hasInstruction: !!cfg.globalInstruction, tag: cfg.tag, history: cfg.history, hasKey: !!cfg.apiKey, keyTail: cfg.apiKey ? cfg.apiKey.slice(-4) : '' })
 
 http.createServer(async (req, res) => {
   if (req.headers['x-local-token'] !== LOCAL_TOKEN) return send(res, 401, { error: 'unauthorized' })
@@ -161,7 +184,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/logout') { stopLoop(); creds = null; try { fs.unlinkSync(F('creds.json')) } catch {} login.state = 'idle'; login.qrUrl = ''; return send(res, 200, { ok: true }) }
     if (req.method === 'POST' && u.pathname === '/config') {
       const j = await body(req)
-      for (const k of ['label', 'baseUrl', 'model', 'system']) if (typeof j[k] === 'string') cfg[k] = j[k].trim()
+      for (const k of ['label', 'baseUrl', 'model', 'system', 'provider', 'globalInstruction']) if (typeof j[k] === 'string') cfg[k] = j[k].trim()
       if (typeof j.apiKey === 'string' && j.apiKey.trim()) cfg.apiKey = j.apiKey.trim()
       if (typeof j.tag === 'boolean') cfg.tag = j.tag
       if (Number.isFinite(j.history)) cfg.history = Math.min(60, Math.max(2, j.history))

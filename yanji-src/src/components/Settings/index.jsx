@@ -585,6 +585,57 @@ function ConnectionCard({ conn, onSave, onDelete, onActivate, isActive }) {
   )
 }
 
+// 1209 微信接入（她说「go」）：把言叽里某一条「连接」绑给服务器上的微信小网关，微信里的回复就用它。
+// 钥匙会存到服务器私有文件（她同意放一份，否则手机关着微信就不会回）。网关见 weixin-gateway/，页面 raven/weixin.html。
+function WeixinSection({ moonMemory, connections, activeConnectionId, globalInstruction }) {
+  const [status, setStatus] = useState(null)
+  const [connId, setConnId] = useState(activeConnectionId || connections[0]?.id || '')
+  const [busy, setBusy] = useState(false)
+  const base = (moonMemory?.baseUrl || 'https://memory.ravenlove.cc').replace(/\/$/, '')
+  const ok = !!(moonMemory?.enabled && moonMemory?.apiToken)
+  const call = async (path, opts = {}) => {
+    const r = await fetch(`${base}/raven/weixin${path}`, { ...opts, headers: { Authorization: `Bearer ${moonMemory.apiToken}`, 'Content-Type': 'application/json' } })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || r.status)
+    return j
+  }
+  const refresh = () => { if (ok) call('/status').then(setStatus).catch(() => setStatus(null)) }
+  useEffect(() => { refresh() }, [ok])
+  const conn = connections.find((c) => c.id === connId)
+  async function bind() {
+    if (!conn) { showToast('先选一条连接', 'error'); return }
+    if (!conn.apiKey?.trim()) { showToast('这条连接没有 API Key', 'error'); return }
+    setBusy(true)
+    try {
+      await call('/config', { method: 'POST', body: JSON.stringify({
+        label: `微信·${conn.name || '未命名'}`, provider: normalizeProvider(conn.provider), baseUrl: conn.baseUrl || '',
+        apiKey: conn.apiKey, model: conn.defaultModel || '', globalInstruction: globalInstruction || '',
+      }) })
+      showToast('已绑给微信：' + (conn.name || '未命名'), 'success'); refresh()
+    } catch (e) { showToast('绑定失败：' + e.message, 'error') } finally { setBusy(false) }
+  }
+  const c = status?.config
+  return (
+    <Section title="微信接入">
+      <div className="settings-card">
+        {!ok && <div className="card-row"><span className="card-row-label">先启用并配置拾羽记忆库（要用它的钥匙跟服务器说话）</span></div>}
+        {ok && (<>
+          <div className="card-row"><span className="card-row-label">微信状态</span><span>{status ? ({ connected: '已连接', waiting: '等你扫码', scanned: '已扫码待确认', expired: '登录过期', idle: '没连接' }[status.login?.state] || status.login?.state) : '读不到小网关'}</span></div>
+          <div className="card-row"><span className="card-row-label">现在绑的</span><span>{c ? (c.label ? `${c.label} · ${c.model || '无模型'}${c.hasKey ? '' : '（没钥匙）'}` : '还没绑') : '—'}</span></div>
+          <div className="card-row">
+            <span className="card-row-label">选一条连接</span>
+            <select className="filter-select" value={connId} onChange={(e) => setConnId(e.target.value)}>
+              {connections.map((cn) => <option key={cn.id} value={cn.id}>{cn.name || '未命名'}（{cn.defaultModel || '无模型'}）</option>)}
+            </select>
+          </div>
+          <div className="card-row"><button className="btn-primary" disabled={busy} onClick={bind}>{busy ? '绑定中…' : '绑给微信'}</button></div>
+          <div className="card-row"><span className="card-row-label" style={{ fontSize: 12, opacity: 0.7 }}>钥匙会存在服务器私有文件里。换了这个窗口用的连接，要回来再点一次。扫码在归巢「服务器」页最下面的「微信接入」。</span></div>
+        </>)}
+      </div>
+    </Section>
+  )
+}
+
 export default function Settings() {
   const store = useStore()
   const {
@@ -1308,6 +1359,10 @@ export default function Settings() {
               )}
             </div>
           </Section>
+        )}
+
+        {tab === 'moon' && (
+          <WeixinSection moonMemory={moonMemory} connections={connections} activeConnectionId={activeConnectionId} globalInstruction={globalInstruction} />
         )}
 
         {/* ── General ──────────────────────────────────────────── */}

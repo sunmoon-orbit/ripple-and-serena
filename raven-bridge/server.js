@@ -2099,7 +2099,7 @@ const server = http.createServer((req, res) => {
   // 1209 微信小网关（~/ripple-and-serena/weixin-gateway，端口 3520，只听本机）：归巢页 weixin.html 通过这里控制它。
   // 只放行 status／login/start／logout／config／test；要带归巢钥匙，桥再替她带上本机钥匙转过去。
   if (url.pathname.startsWith('/raven/weixin/')) {
-    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    if (!journeyAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }   // 归巢钥匙或记忆库钥匙都行（言叽只有后者）
     const sub = url.pathname.slice('/raven/weixin'.length)
     const OK = { '/status': 'GET', '/login/start': 'POST', '/logout': 'POST', '/config': 'POST', '/test': 'POST' }
     if (OK[sub] !== req.method) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{}'); return }
