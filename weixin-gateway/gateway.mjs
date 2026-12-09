@@ -36,7 +36,7 @@ const histAppend = (role, content) => fs.appendFileSync(F('history.jsonl'), JSON
 const logAppend = (o) => fs.appendFileSync(F('log.jsonl'), JSON.stringify({ ts: now(), at: bj(), ...o }) + '\n', { mode: 0o600 })
 
 // ---------- 脑：调用她指定的 API（OpenAI 兼容 / Anthropic 原生，地址规则抄言叽 buildApiUrl）
-const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语，一次 1 到 3 句，不用 markdown 标题和列表，不发贴图链接、不写语音标签、不用 [MSG] 分隔。`
+const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语；想分几条发，就用 [MSG] 隔开（最多 3 条，会真的分成几条消息发出去）；不用 markdown 标题和列表；贴图和语音标签这里还发不了，别写。`
 function buildUrl(baseUrl, provider) {
   let url = (baseUrl || '').trim().replace(/\/$/, '')
   if (provider === 'anthropic') {
@@ -89,11 +89,21 @@ function describe() {
   return `当前：${cfg.label || '（未命名）'}\nAPI：${cfg.provider || 'openai'} · ${host || '默认地址'}\n模型：${cfg.model || '未设置'}\n回复标记：${cfg.tag ? '开' : '关'}\n记着最近 ${cfg.history} 条\n北京时间 ${bj()}`
 }
 
-async function reply(to, text) {
+// 清掉微信发不了的东西（贴图 markdown、语音标签），再按 [MSG] 分段；最多 3 段，多的并进最后一段（微信连发太多会限流）
+function prepare(text) {
+  const t = text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[(?:breath|laughter|sigh|laugh)\]/gi, '').trim()
+  let parts = t.split(/\s*\[MSG\]\s*/).map((x) => x.trim()).filter(Boolean)
+  if (!parts.length) parts = [t || '…']
+  if (parts.length > 3) parts = [parts[0], parts[1], parts.slice(2).join('\n')]
+  return parts
+}
+async function reply(to, text, split = true) {
   const ct = ctxTokens.get(to)
   const chunks = []
-  for (let s = text; s.length;) { let cut = s.length <= 1200 ? s.length : (s.lastIndexOf('\n', 1200) > 400 ? s.lastIndexOf('\n', 1200) : 1200); chunks.push(s.slice(0, cut).trim()); s = s.slice(cut) }
-  for (const c of chunks.filter(Boolean)) { await il.sendText(creds, to, c, ct); await new Promise((r) => setTimeout(r, 600)) }
+  for (const part of (split ? prepare(text) : [text])) {
+    for (let s = part; s.length;) { let cut = s.length <= 1200 ? s.length : (s.lastIndexOf('\n', 1200) > 400 ? s.lastIndexOf('\n', 1200) : 1200); chunks.push(s.slice(0, cut).trim()); s = s.slice(cut) }
+  }
+  for (const c of chunks.filter(Boolean)) { await il.sendText(creds, to, c, ct); await new Promise((r) => setTimeout(r, 1200)) }
 }
 
 async function onMessage(msg) {
