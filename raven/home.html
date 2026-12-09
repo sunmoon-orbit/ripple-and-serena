@@ -222,7 +222,8 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
 }
 .stat-chip .val { color: var(--accent); font-weight: 600; }
 .stat-chip-dup { display: none; }
-#stats-bar { justify-content: space-between; }
+#stats-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow-x: visible; }
+#stats-bar .stat-chip { justify-content: center; padding: 5px 4px; min-width: 0; }
 
 /* section */
 .section { padding: 0 16px 12px; }
