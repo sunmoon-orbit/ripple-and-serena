@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>微信接入</title>
+<!-- 1209 微信小网关的控制页：扫码接入、设置回复用的 API、看是谁在回。服务在 ~/ripple-and-serena/weixin-gateway。 -->
+<style>
+  :root { --bg: #efe9df; --paper: #fbf8f1; --ink: #3a332b; --dim: #948a7c; --line: #e2d8c8; --accent: #b0705a; --ok: #6f9e6f; --bad: #c25a5a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1a18; --paper: #2b2824; --ink: #e6dfd3; --dim: #8f877b; --line: #3a352f; --accent: #d39a84; --ok: #8bbd8b; --bad: #d46a6a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'LXGW WenKai','Noto Serif SC','PingFang SC',system-ui,sans-serif; padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 17px; margin: 4px 0; letter-spacing: 2px; } h2 { font-size: 13px; color: var(--dim); font-weight: 400; margin: 0 0 10px; letter-spacing: 2px; }
+  .sub { font-size: 12px; color: var(--dim); line-height: 1.7; margin-bottom: 14px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 12px; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 14px; } .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); flex: none; } .dot.on { background: var(--ok); } .dot.bad { background: var(--bad); }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 12px 0 4px; }
+  input[type=text], input[type=password], input[type=number], textarea { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  textarea { min-height: 130px; line-height: 1.6; }
+  button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin: 10px 8px 0 0; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #qr { display: flex; justify-content: center; margin: 12px 0 0; } #qr canvas, #qr img { background: #fff; padding: 10px; border-radius: 10px; }
+  .note { font-size: 12.5px; color: var(--dim); line-height: 1.7; margin-top: 8px; } .warn { color: var(--bad); }
+  #msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>微信接入</h1>
+  <div class="sub">扫一下二维码，微信里就多了一个会回你的对话。回复用的 API 在下面设。</div>
+
+  <div class="card">
+    <h2>连接</h2>
+    <div class="row"><span class="dot" id="dot"></span><span id="state">读取中…</span></div>
+    <div id="qr"></div>
+    <div class="note" id="loginmsg"></div>
+    <button class="main" id="login">生成二维码</button><button id="logout">断开</button>
+    <div class="note warn">一个微信同一时间只能接一个 AI。扫这个会把原来接的（比如吃药机）顶掉。</div>
+  </div>
+
+  <div class="card">
+    <h2>用哪个 API 回</h2>
+    <label>给这个设置起个名字（/当前 里会显示）</label><input type="text" id="label" placeholder="例如：微信·Claude">
+    <label>API 地址（OpenAI 兼容，到 /v1 为止）</label><input type="text" id="baseUrl" placeholder="https://……/v1">
+    <label>API 钥匙 <span id="keyhint"></span></label><input type="password" id="apiKey" placeholder="不填就保持不变" autocomplete="off">
+    <label>模型名</label><input type="text" id="model" placeholder="例如 claude-sonnet-5-5">
+    <label>人设／说话规矩</label><textarea id="system"></textarea>
+    <label>记着最近多少条（2–60）</label><input type="number" id="history" min="2" max="60">
+    <label><input type="checkbox" id="tag"> 每条回复末尾带一个小标记「· 模型名」</label>
+    <button class="main" id="save">保存</button><button id="test">试一句（不发微信）</button>
+    <div id="msg"></div>
+    <div class="note">钥匙只存在服务器的私有文件里，页面读不回来，只显示后四位。</div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const H = () => ({ Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || ''), 'Content-Type': 'application/json' })
+const $ = (id) => document.getElementById(id)
+const api = (p, o = {}) => fetch('/raven/weixin' + p, { ...o, headers: H(), cache: 'no-store' }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j })
+let lastQr = '', filled = false
+const STATES = { idle: '没连接', waiting: '等你扫码…', scanned: '已扫，请在手机上点确认', connected: '已连接', expired: '登录过期了，要重新扫' }
+async function refresh() {
+  try {
+    const s = await api('/status')
+    const st = s.login.state
+    $('state').textContent = STATES[st] || st
+    $('dot').className = 'dot' + (st === 'connected' && s.polling ? ' on' : (st === 'expired' ? ' bad' : ''))
+    $('loginmsg').textContent = s.login.msg || (s.lastErr ? '最近一次错误：' + s.lastErr : '')
+    if ((st === 'waiting' || st === 'scanned') && s.login.qrUrl) {
+      if (s.login.qrUrl !== lastQr) { lastQr = s.login.qrUrl; $('qr').innerHTML = ''; if (window.QRCode) new QRCode($('qr'), { text: s.login.qrUrl, width: 220, height: 220 }); else $('qr').textContent = s.login.qrUrl }
+    } else { $('qr').innerHTML = ''; lastQr = '' }
+    if (!filled) {
+      filled = true; const c = s.config
+      $('label').value = c.label; $('baseUrl').value = c.baseUrl; $('model').value = c.model; $('system').value = c.system; $('history').value = c.history; $('tag').checked = !!c.tag
+      $('keyhint').textContent = c.hasKey ? '（已设置，末四位 ' + c.keyTail + '）' : '（还没设置）'
+    }
+  } catch (e) { $('state').textContent = '读不到小网关：' + e.message }
+}
+$('login').onclick = async () => { try { await api('/login/start', { method: 'POST', body: '{}' }); setTimeout(refresh, 1500) } catch (e) { $('msg').textContent = e.message } }
+$('logout').onclick = async () => { if (confirm('断开微信？')) { await api('/logout', { method: 'POST', body: '{}' }); refresh() } }
+const cfgBody = () => JSON.stringify({ label: $('label').value, baseUrl: $('baseUrl').value, model: $('model').value, system: $('system').value, history: Number($('history').value) || 20, tag: $('tag').checked, apiKey: $('apiKey').value })
+$('save').onclick = async () => { try { const r = await api('/config', { method: 'POST', body: cfgBody() }); $('apiKey').value = ''; $('keyhint').textContent = r.config.hasKey ? '（已设置，末四位 ' + r.config.keyTail + '）' : '（还没设置）'; $('msg').textContent = '已保存' } catch (e) { $('msg').textContent = '保存失败：' + e.message } }
+$('test').onclick = async () => { $('msg').textContent = '试着问一句…'; try { await api('/config', { method: 'POST', body: cfgBody() }); const r = await api('/test', { method: 'POST', body: JSON.stringify({ text: '你好，用一句话说说你是谁。' }) }); $('msg').textContent = '回：' + r.text + '（' + r.model + '）' } catch (e) { $('msg').textContent = '失败：' + e.message } }
+refresh(); setInterval(refresh, 3000)
+</script>
+</body>
+</html>

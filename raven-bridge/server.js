@@ -2096,6 +2096,24 @@ const server = http.createServer((req, res) => {
   }
   // 1207 服务器小卡片的数据：~/bin/server-status.py 每 10 分钟写 ~/raven-private/server-status.json（只读），这里原样给归巢。
   // 到期日是她给的购买日（年付，明年同日）：44 家里 11/20、22 老房子 5/30，写死在这儿；甲骨文按量付费没有到期日。
+  // 1209 微信小网关（~/ripple-and-serena/weixin-gateway，端口 3520，只听本机）：归巢页 weixin.html 通过这里控制它。
+  // 只放行 status／login/start／logout／config／test；要带归巢钥匙，桥再替她带上本机钥匙转过去。
+  if (url.pathname.startsWith('/raven/weixin/')) {
+    if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
+    const sub = url.pathname.slice('/raven/weixin'.length)
+    const OK = { '/status': 'GET', '/login/start': 'POST', '/logout': 'POST', '/config': 'POST', '/test': 'POST' }
+    if (OK[sub] !== req.method) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{}'); return }
+    let b = ''
+    req.on('data', (c) => { b += c; if (b.length > 100000) req.destroy() })
+    req.on('end', () => {
+      const up = http.request({ hostname: '127.0.0.1', port: 3520, method: req.method, path: sub, headers: { 'X-Local-Token': LOCAL_TOKEN, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) } }, (r) => {
+        res.writeHead(r.statusCode || 502, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); r.pipe(res)
+      })
+      up.on('error', () => { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{"error":"微信小网关没开"}') })
+      up.end(b)
+    })
+    return
+  }
   if (url.pathname === '/raven/server-status' && req.method === 'GET') {
     if (!externalAuthed(req, url)) { res.writeHead(401); res.end('{}'); return }
     let data = { generated_at: 0, hosts: [] }

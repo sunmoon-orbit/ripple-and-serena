@@ -1,0 +1,8 @@
+{
+  "name": "weixin-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "阿颖和阿言的微信小网关：扫码登录（iLink/OpenClaw 官方渠道）、收发文字、调用她指定的 API 回复。零第三方依赖，协议部分参照 wechat-ilink-client（MIT）的公开源码自己重写。",
+  "scripts": { "start": "node gateway.mjs" }
+}
