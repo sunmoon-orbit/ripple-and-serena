@@ -65,7 +65,16 @@ async function think(userText) {
     if (provider === 'anthropic') {
       r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: cfg.model, max_tokens: 800, system: [{ type: 'text', text: sys }], messages: msgs }) })
     } else {
-      r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` }, body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: sys }, ...msgs], max_tokens: 800 }) })
+      // GPT-5／o 系列只认 max_completion_tokens（带 max_tokens 会 400），还会先花一部分额度「想」，所以给多一点；
+      // 别的模型相反。名字猜错时，哪个参数被点名报错就换另一个再试一次（跟言叽一样的办法）。
+      const reasoning = /^(?:[\w.-]+\/)?(?:o[1-9]|gpt-5)/i.test(cfg.model || '')
+      const send = (useCompletion) => fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` }, body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: sys }, ...msgs], [useCompletion ? 'max_completion_tokens' : 'max_tokens']: useCompletion ? 4000 : 800 }) })
+      r = await send(reasoning)
+      if (r.status === 400) {
+        const peek = await r.clone().text()
+        if (/max_completion_tokens/.test(peek) && !reasoning) r = await send(true)
+        else if (/max_tokens/.test(peek) && reasoning) r = await send(false)
+      }
     }
     const txt = await r.text()
     if (!r.ok) throw new Error(`API ${r.status}: ${txt.slice(0, 160)}`)
