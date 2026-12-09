@@ -1063,7 +1063,10 @@
     color: var(--text-dim); font-size: 12px;
   }
   .thinking-block summary::-webkit-details-marker { display: none; }
-  .thinking-block summary > span { display: inline-flex; align-items: center; gap: 6px; }
+  .thinking-block summary > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  /* 1209 她截图：标题折两行、看着粗。改成单行，放不下用省略号 */
+  .thinking-block .thinking-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thinking-block .thinking-chevron { flex-shrink: 0; }
   .thinking-block summary:hover { background: rgba(128,128,128,.05); }
   .thinking-chevron { transition: transform .2s; }
   .thinking-block[open] .thinking-chevron { transform: rotate(90deg); }
@@ -4516,13 +4519,17 @@ function appendThinkingBlock(text, beforeEl) {
   const el = document.createElement('details')
   el.className = 'thinking-block'
   // 1209 她：想法折叠时像言叽那样有个总结小标题，不要永远是「乌鸦在想什么…」。
-  // 取想法的第一句当标题（去掉 markdown 记号，中文 22 字、英文 48 字封顶），取不出就退回老标题
+  // 取想法的第一句当标题（去掉 markdown 记号，中文 15 字、英文 34 字封顶），取不出就退回老标题
   const thinkTitle = (() => {
     const first = String(text || '').replace(/^[\s#>*\-_`]+/, '').split(/[\n。！？!?]|\.\s/)[0].replace(/[*_`#]/g, '').trim()
     if (first.length < 3) return ''
     const latin = (first.match(/[A-Za-z]/g) || []).length > first.length / 2
-    const cap = latin ? 48 : 22
-    return first.length > cap ? first.slice(0, cap) + '…' : first
+    const cap = latin ? 34 : 15
+    if (first.length <= cap) return first
+    // 英文尽量在单词边界断，别把单词劈成两半
+    let cut = first.slice(0, cap)
+    if (latin) { const sp = cut.lastIndexOf(' '); if (sp > cap * 0.5) cut = cut.slice(0, sp) }
+    return cut.replace(/[\s,，、;；:：]+$/, '') + '…'
   })()
   el.innerHTML = `
     <summary><span><em class="thinking-chevron">›</em><span class="thinking-title"></span></span></summary>
