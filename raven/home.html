@@ -221,6 +221,8 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
   font-size: 12px; color: var(--text-dim); white-space: nowrap; display: flex; align-items: center; gap: 5px;
 }
 .stat-chip .val { color: var(--accent); font-weight: 600; }
+.stat-chip-dup { display: none; }
+#stats-bar { justify-content: space-between; }
 
 /* section */
 .section { padding: 0 16px 12px; }
@@ -549,7 +551,8 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
 
   <div id="stats-bar">
     <div class="stat-chip">记忆 <span class="val" id="stat-mem">—</span> 条</div>
-    <div class="stat-chip">相识 <span class="val" id="stat-days">—</span> 天</div>
+    <!-- 1209 她：推送那格只挤出半个、看着难受。「相识 N 天」和上面大字「第 N 天」是同一个数，先收起来（元素留着，JS 照常往里写） -->
+    <div class="stat-chip stat-chip-dup">相识 <span class="val" id="stat-days">—</span> 天</div>
     <div class="stat-chip">消息 <span class="val" id="stat-msgs">—</span> 条</div>
     <div class="stat-chip" id="push-chip" onclick="togglePush()" title="推送通知" style="cursor:pointer">
       <span id="push-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--text-faint);margin-right:4px;vertical-align:middle;transition:background .3s"></span>推送
