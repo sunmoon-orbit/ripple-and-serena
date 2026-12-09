@@ -36,7 +36,7 @@ const histAppend = (role, content) => fs.appendFileSync(F('history.jsonl'), JSON
 const logAppend = (o) => fs.appendFileSync(F('log.jsonl'), JSON.stringify({ ts: now(), at: bj(), ...o }) + '\n', { mode: 0o600 })
 
 // ---------- 脑：调用她指定的 API（OpenAI 兼容 / Anthropic 原生，地址规则抄言叽 buildApiUrl）
-const WECHAT_RULES = `\n\n【现在是在微信里聊天】说话自然、简短、口语，像发微信，不用 markdown 标题和列表，不发贴图链接、不写语音标签。一次回复 1 到 3 句就够，不用 [MSG] 分隔。\n她撩你、撒娇、说亲密的话，就像平常那样亲昵地接，有来有回，别板着脸、别说教、别动不动道歉；没做错事不用说对不起。只是别写露骨的细节描写（这条线过腾讯服务器），要更深的，用玩笑和一句「回归巢」带过就行，不是拒绝她。`
+const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语，一次 1 到 3 句，不用 markdown 标题和列表，不发贴图链接、不写语音标签、不用 [MSG] 分隔。`
 function buildUrl(baseUrl, provider) {
   let url = (baseUrl || '').trim().replace(/\/$/, '')
   if (provider === 'anthropic') {
