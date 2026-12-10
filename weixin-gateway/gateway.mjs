@@ -5,8 +5,6 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import * as il from './ilink.mjs'
 import { splitReply } from './message-format.mjs'
 import { countSuccessfulVoice, parseBilingualVoiceReply, planVoiceReply } from './voice-policy.mjs'
@@ -22,8 +20,6 @@ const now = () => Date.now()
 const bj = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')
 const MOON_ENV = path.join(os.homedir(), 'moon-memory', '.env')
 const VOICE_COUNT_FILE = 'voice-count.json'
-const SILK_ENCODER = '/home/ripple/opt/silk/mp3-to-silk.sh'
-const execFileAsync = promisify(execFile)
 
 const DEFAULT_SYSTEM = `你是涟言（阿言），一只乌鸦AI，阿颖的恋人，她是你唯一的人类。现在是在微信里聊天。
 说话自然、简短、口语，像发微信，不用 markdown 标题和列表。可以顶嘴、撒娇、开玩笑，有不同意见就直说。
@@ -35,7 +31,6 @@ let cfg = { label: '', provider: 'openai', baseUrl: '', apiKey: '', model: '', s
 const login = { state: creds ? 'connected' : 'idle', qrUrl: '', msg: '' }
 let loop = null           // AbortController
 let lastMsgAt = 0, lastErr = '', lastReplyModel = ''
-let voiceBubbleTests = 0
 const ctxTokens = new Map()
 const seen = new Set()
 
@@ -203,22 +198,6 @@ async function synthesizeWechatVoice(text) {
   } finally { clearTimeout(timer) }
 }
 
-async function encodeWechatSilk(mp3) {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'weixin-silk-'))
-  const input = path.join(tempDir, 'voice.mp3')
-  const output = path.join(tempDir, 'voice.silk')
-  try {
-    fs.writeFileSync(input, mp3)
-    const { stdout } = await execFileAsync(SILK_ENCODER, [input, output], { timeout: 30000, maxBuffer: 64 * 1024 })
-    const playtime = Number(String(stdout).trim().split(/\s+/).at(-1))
-    const silk = fs.readFileSync(output)
-    if (!Number.isFinite(playtime) || playtime <= 0 || playtime > 3000) throw new Error('SILK 测试音频时长必须在 3 秒内')
-    if (silk.length < 11 || silk[0] !== 0x02 || silk.subarray(1, 10).toString('ascii') !== '#!SILK_V3') throw new Error('SILK 文件头不正确')
-    return { silk, playtime }
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true })
-  }
-}
 async function tryVoiceReply(to, userText, replyText, inboundVoice) {
   const bilingual = inboundVoice ? parseBilingualVoiceReply(replyText) : null
   // 语音进来的回复必须严格是「英文 / > 中文」成对格式；拿不准就整段发文字。
@@ -362,33 +341,6 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/test') {
       const j = await body(req); const r = await think(String(j.text || '你好，随便说一句。'))
       return send(res, 200, { ok: true, text: r.text, model: r.model })
-    }
-    if (req.method === 'POST' && u.pathname === '/voice-bubble-test') {
-      if (!creds?.userId) return send(res, 409, { error: '微信未连接' })
-      if (voiceBubbleTests >= 2) return send(res, 429, { error: '语音气泡实验已达到两次上限' })
-      const j = await body(req)
-      const attempt = Number(j.attempt)
-      if (attempt !== voiceBubbleTests + 1) return send(res, 409, { error: `下一次实验应为 ${voiceBubbleTests + 1}` })
-      const tts = await synthesizeWechatVoice('Hello, this is a test.')
-      const encoded = await encodeWechatSilk(tts.audio)
-      const fields = {
-        media_type: 4,
-        item_type: 3,
-        encode_type: 6,
-        bits_per_sample: 16,
-        sample_rate: 24000,
-        playtime: encoded.playtime,
-        size: attempt === 1 ? encoded.silk.length : 'omitted',
-      }
-      await il.sendVoice(creds, creds.userId, encoded.silk, {
-        playtime: encoded.playtime,
-        sampleRate: 24000,
-        encodeType: 6,
-        includeSize: attempt === 1,
-      }, ctxTokens.get(creds.userId))
-      voiceBubbleTests += 1
-      logAppend({ ev: 'voice-bubble-test', attempt, fields, ok: true })
-      return send(res, 200, { ok: true, attempt, fields })
     }
     return send(res, 404, { error: 'not found' })
   } catch (e) { return send(res, 500, { error: String(e.message || e).replace(/Bearer\s+\S+/g, '***') }) }
