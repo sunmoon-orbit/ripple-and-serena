@@ -175,6 +175,55 @@ export async function sendImage({ baseUrl, token }, to, source, contextToken) {
   return id
 }
 
+export async function sendFile({ baseUrl, token }, to, source, filename = 'voice.mp3', contextToken) {
+  const raw = Buffer.from(source)
+  if (!raw.length) throw new Error('file is empty')
+  const safeName = String(filename || 'voice.mp3').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 120) || 'voice.mp3'
+  const aesKey = crypto.randomBytes(16)
+  const aesKeyHex = aesKey.toString('hex')
+  const filekey = crypto.randomBytes(16).toString('hex')
+  const upload = assertBusinessOk('getuploadurl', await post(baseUrl, token, 'ilink/bot/getuploadurl', {
+    filekey,
+    media_type: 3,
+    to_user_id: to,
+    rawsize: raw.length,
+    rawfilemd5: crypto.createHash('md5').update(raw).digest('hex'),
+    filesize: encryptedSize(raw.length),
+    no_need_thumb: true,
+    aeskey: aesKeyHex,
+  }, 15000))
+  let uploadUrl = upload.upload_full_url
+  if (!uploadUrl && upload.upload_param) {
+    uploadUrl = `https://novac2c.cdn.weixin.qq.com/c2c/upload?encrypted_query_param=${encodeURIComponent(upload.upload_param)}&filekey=${encodeURIComponent(filekey)}`
+  }
+  if (!uploadUrl) throw new Error('getuploadurl returned no upload URL')
+
+  const encrypted = encryptMedia(raw, aesKey)
+  const encryptedParam = await uploadMedia(uploadUrl, encrypted)
+  const id = clientId()
+  const result = await post(baseUrl, token, 'ilink/bot/sendmessage', {
+    msg: {
+      from_user_id: '', to_user_id: to, client_id: id,
+      message_type: 2, message_state: 2,
+      item_list: [{
+        type: 4,
+        file_item: {
+          media: {
+            encrypt_query_param: encryptedParam,
+            aes_key: Buffer.from(aesKeyHex, 'utf8').toString('base64'),
+            encrypt_type: 1,
+          },
+          file_name: safeName,
+          len: String(raw.length),
+        },
+      }],
+      context_token: contextToken,
+    },
+  }, 15000)
+  assertBusinessOk('sendmessage', result)
+  return id
+}
+
 export const extractText = (msg) => {
   const parts = []
   for (const it of msg.item_list || []) {

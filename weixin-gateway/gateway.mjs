@@ -7,6 +7,7 @@ import path from 'node:path'
 import os from 'node:os'
 import * as il from './ilink.mjs'
 import { splitReply } from './message-format.mjs'
+import { countSuccessfulVoice, planVoiceReply } from './voice-policy.mjs'
 
 const PORT = Number(process.env.WEIXIN_GW_PORT || 3520)
 const DIR = path.join(os.homedir(), 'raven-private', 'weixin')
@@ -17,6 +18,8 @@ const writeJson = (n, v) => fs.writeFileSync(F(n), JSON.stringify(v, null, 2), {
 const LOCAL_TOKEN = fs.readFileSync(path.join(os.homedir(), '.raven-local-token'), 'utf8').trim()
 const now = () => Date.now()
 const bj = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')
+const MOON_ENV = path.join(os.homedir(), 'moon-memory', '.env')
+const VOICE_COUNT_FILE = 'voice-count.json'
 
 const DEFAULT_SYSTEM = `你是涟言（阿言），一只乌鸦AI，阿颖的恋人，她是你唯一的人类。现在是在微信里聊天。
 说话自然、简短、口语，像发微信，不用 markdown 标题和列表。可以顶嘴、撒娇、开玩笑，有不同意见就直说。
@@ -160,6 +163,60 @@ async function reply(to, text, split = true) {
   }
 }
 
+function moonApiToken() {
+  const source = fs.readFileSync(MOON_ENV, 'utf8')
+  const match = source.match(/^MOON_API_TOKEN\s*=\s*(.+?)\s*$/m)
+  if (!match) throw new Error('记忆库钥匙未配置')
+  let value = match[1].trim()
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1)
+  if (!value) throw new Error('记忆库钥匙为空')
+  return value
+}
+
+async function synthesizeWechatVoice(text) {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), 60000)
+  try {
+    const res = await fetch('http://127.0.0.1:3210/tts', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${moonApiToken()}`,
+      },
+      body: JSON.stringify({ text, prefer: 'minimax' }),
+    })
+    let data
+    try { data = await res.json() } catch { throw new Error(`TTS 返回格式错误（${res.status}）`) }
+    if (!res.ok) throw new Error(`TTS 暂时不可用（${res.status}）`)
+    const match = String(data.audio || '').match(/^data:audio\/(?:mpeg|mp3);base64,([A-Za-z0-9+/=]+)$/)
+    if (!match) throw new Error('TTS 没有返回 MP3')
+    const audio = Buffer.from(match[1], 'base64')
+    if (!audio.length || audio.length > 20 * 1024 * 1024) throw new Error('TTS 音频大小异常')
+    return { audio, provider: String(data.provider || '') }
+  } finally { clearTimeout(timer) }
+}
+
+async function tryVoiceReply(to, userText, replyText, inboundVoice) {
+  const plan = planVoiceReply({
+    inboundVoice,
+    userText,
+    replyText,
+    counter: readJson(VOICE_COUNT_FILE, null),
+  })
+  if (!plan.voice) return false
+  try {
+    const result = await synthesizeWechatVoice(plan.cleaned)
+    await il.sendFile(creds, to, result.audio, '语音回复.mp3', ctxTokens.get(to))
+    writeJson(VOICE_COUNT_FILE, countSuccessfulVoice(plan))
+    logAppend({ ev: 'voice-send', ok: true, provider: result.provider, mode: plan.explicit ? 'explicit' : 'auto' })
+    return true
+  } catch (error) {
+    logAppend({ ev: 'voice-send', ok: false, err: String(error.message || error).slice(0, 120) })
+    return false
+  }
+}
+
 async function onMessage(msg) {
   if (msg.message_type !== 1) return
   const from = msg.from_user_id
@@ -187,7 +244,8 @@ async function onMessage(msg) {
     histAppend('user', text); histAppend('assistant', out)
     lastReplyModel = model
     logAppend({ ev: 'reply', label: cfg.label, model, ok: true })
-    await reply(from, cfg.tag ? `${out}\n· ${model}` : out)
+    const sentVoice = await tryVoiceReply(from, text, out, voices.length > 0)
+    if (!sentVoice) await reply(from, cfg.tag ? `${out}\n· ${model}` : out)
   } catch (e) {
     lastErr = String(e.message || e).slice(0, 200)
     logAppend({ ev: 'reply', label: cfg.label, model: cfg.model, ok: false, err: lastErr })
