@@ -20,6 +20,28 @@ export function cleanVoiceText(value) {
     .trim()
 }
 
+export function parseBilingualVoiceReply(value) {
+  const raw = String(value || '').trim()
+  if (!raw || /\[MSG\]|!\[[^\]]*\]\([^)]*\)|\[[^\]\n]{1,200}\]/i.test(raw)) return null
+  const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (!lines.length || lines.length > 6 || lines.length % 2) return null
+  const english = []
+  const chinese = []
+  for (let index = 0; index < lines.length; index += 2) {
+    const spoken = lines[index]
+    const translated = lines[index + 1]
+    if (spoken.startsWith('>') || !/^>\s*\S/.test(translated)) return null
+    if (!/[A-Za-z]/.test(spoken) || /[\u3400-\u9fff]/.test(spoken) || /[\x60*_#]|https?:\/\//i.test(spoken)) return null
+    const translation = translated.replace(/^>\s*/, '').trim()
+    if (!/[\u3400-\u9fff]/.test(translation)) return null
+    english.push(spoken)
+    chinese.push(translation)
+  }
+  const spoken = english.join(' ')
+  if (spoken.length > 300) return null
+  return { english: spoken, translation: chinese.join('\n'), pairs: english.length }
+}
+
 export function explicitlyRequestsVoice(text) {
   return EXPLICIT_VOICE.test(String(text || ''))
 }
@@ -38,14 +60,14 @@ export function normalizeVoiceCounter(value, at = Date.now()) {
   }
 }
 
-export function planVoiceReply({ inboundVoice, userText, replyText, counter, at = Date.now() }) {
+export function planVoiceReply({ inboundVoice, userText, replyText, counter, at = Date.now(), maxLength = 120, privateText = replyText }) {
   const explicit = explicitlyRequestsVoice(userText)
   const cleaned = cleanVoiceText(replyText)
   const counts = normalizeVoiceCounter(counter, at)
   if (!inboundVoice && !explicit) return { voice: false, reason: 'text-in-text-out', cleaned, explicit, counts }
   if (!cleaned) return { voice: false, reason: 'empty', cleaned, explicit, counts }
-  if (cleaned.length > 120) return { voice: false, reason: 'too-long', cleaned, explicit, counts }
-  if (containsPrivateTopic(userText, cleaned)) return { voice: false, reason: 'private-topic', cleaned, explicit, counts }
+  if (cleaned.length > maxLength) return { voice: false, reason: 'too-long', cleaned, explicit, counts }
+  if (containsPrivateTopic(userText, privateText)) return { voice: false, reason: 'private-topic', cleaned, explicit, counts }
   if (counts.total >= 20) return { voice: false, reason: 'absolute-limit', cleaned, explicit, counts }
   if (!explicit && counts.auto >= 8) return { voice: false, reason: 'auto-limit', cleaned, explicit, counts }
   return { voice: true, reason: explicit ? 'explicit' : 'inbound-voice', cleaned, explicit, counts }

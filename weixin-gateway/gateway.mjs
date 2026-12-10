@@ -7,7 +7,7 @@ import path from 'node:path'
 import os from 'node:os'
 import * as il from './ilink.mjs'
 import { splitReply } from './message-format.mjs'
-import { countSuccessfulVoice, planVoiceReply } from './voice-policy.mjs'
+import { countSuccessfulVoice, parseBilingualVoiceReply, planVoiceReply } from './voice-policy.mjs'
 
 const PORT = Number(process.env.WEIXIN_GW_PORT || 3520)
 const DIR = path.join(os.homedir(), 'raven-private', 'weixin')
@@ -41,6 +41,7 @@ const logAppend = (o) => fs.appendFileSync(F('log.jsonl'), JSON.stringify({ ts: 
 
 // ---------- 脑：调用她指定的 API（OpenAI 兼容 / Anthropic 原生，地址规则抄言叽 buildApiUrl）
 const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语；想分几条发，就用 [MSG] 隔开（最多 3 条，会真的分成几条消息发出去）；不用 markdown 标题和列表。已知贴图可以照原有清单写成 ![意思](https://memory.ravenlove.cc/raven/stickers/文件名)，除此以外不要写图片或语音标签。`
+const VOICE_REPLY_RULES = `\n\n【她发来的这一条是语音】用自然、口语化的英文回复，最多 3 句。格式必须严格成对：每句英文单独一行，它的下一行以「> 」开头写中文翻译。不要用 [MSG]、贴图、方括号标签、列表或其它说明。`
 function buildUrl(baseUrl, provider) {
   let url = (baseUrl || '').trim().replace(/\/$/, '')
   if (provider === 'anthropic') {
@@ -70,11 +71,11 @@ async function stickerHint() {
     return text
   } catch { return hintCache.text }
 }
-async function think(userText) {
+async function think(userText, { voiceReply = false } = {}) {
   if (!cfg.apiKey || !cfg.model) throw new Error('还没有设置 API（钥匙、模型）')
   const provider = cfg.provider === 'anthropic' ? 'anthropic' : 'openai'
   const baseSystem = cfg.globalInstruction ? cfg.globalInstruction.trim() : cfg.system
-  const sys = baseSystem + WECHAT_RULES + await stickerHint() + `\n\n（现在北京时间 ${bj()}）`
+  const sys = baseSystem + WECHAT_RULES + await stickerHint() + (voiceReply ? VOICE_REPLY_RULES : '') + `\n\n（现在北京时间 ${bj()}）`
   let h = histLines().slice(-Math.max(2, cfg.history)).map(({ role, content }) => ({ role, content }))
   while (h.length && h[0].role !== 'user') h.shift()       // Anthropic 要求第一条是 user
   const msgs = [...h, { role: 'user', content: userText }]
@@ -198,23 +199,32 @@ async function synthesizeWechatVoice(text) {
 }
 
 async function tryVoiceReply(to, userText, replyText, inboundVoice) {
+  const bilingual = inboundVoice ? parseBilingualVoiceReply(replyText) : null
+  // 语音进来的回复必须严格是「英文 / > 中文」成对格式；拿不准就整段发文字。
+  if (inboundVoice && !bilingual) return false
   const plan = planVoiceReply({
     inboundVoice,
     userText,
-    replyText,
+    replyText: bilingual?.english || replyText,
+    privateText: replyText,
+    maxLength: bilingual ? 300 : 120,
     counter: readJson(VOICE_COUNT_FILE, null),
   })
   if (!plan.voice) return false
   try {
     const result = await synthesizeWechatVoice(plan.cleaned)
-    await il.sendFile(creds, to, result.audio, '语音回复.mp3', ctxTokens.get(to))
+    await il.sendFile(creds, to, result.audio, 'English reply.mp3', ctxTokens.get(to))
     writeJson(VOICE_COUNT_FILE, countSuccessfulVoice(plan))
     logAppend({ ev: 'voice-send', ok: true, provider: result.provider, mode: plan.explicit ? 'explicit' : 'auto' })
-    return true
   } catch (error) {
     logAppend({ ev: 'voice-send', ok: false, err: String(error.message || error).slice(0, 120) })
     return false
   }
+  if (bilingual?.translation) {
+    try { await il.sendText(creds, to, bilingual.translation, ctxTokens.get(to)) }
+    catch (error) { logAppend({ ev: 'voice-translation', ok: false, err: String(error.message || error).slice(0, 120) }) }
+  }
+  return true
 }
 
 async function onMessage(msg) {
@@ -240,7 +250,7 @@ async function onMessage(msg) {
   if (text === '/清空') { try { fs.unlinkSync(F('history.jsonl')) } catch {} await reply(from, '好，这边记着的对话清空了。'); return }
   if (text === '/帮助') { await reply(from, '/当前 看是谁在回、用哪个 API\n/清空 清掉这边记着的对话\n其它的直接聊。'); return }
   try {
-    const { text: out, model } = await think(text)
+    const { text: out, model } = await think(text, { voiceReply: voices.length > 0 })
     histAppend('user', text); histAppend('assistant', out)
     lastReplyModel = model
     logAppend({ ev: 'reply', label: cfg.label, model, ok: true })
