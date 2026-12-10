@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 1201 手势圣诞树要前置摄像头；没有这行，网页 getUserMedia 拿视频直接失败 -->
@@ -52,6 +54,12 @@
                 <data android:mimeType="text/*" />
             </intent-filter>
         </activity>
+
+        <service android:name=".NativePushService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled persistent connection for private chat, incoming call and reminder notifications when Google push is unavailable" />
+        </service>
 
         <!-- FCM 消息服务 -->
         <service

@@ -1,0 +1,28 @@
+name: Check direct push branch
+on:
+  push:
+    branches: [shell-push]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.11.1'
+      - name: Use public placeholder icon for compilation only
+        run: |
+          mkdir -p raven-native/app/src/main/res/mipmap
+          cp raven-native/app/src/main/res/drawable/ic_notification.xml raven-native/app/src/main/res/mipmap/ic_launcher.xml
+      - name: Compile Kotlin without publishing an APK
+        working-directory: raven-native
+        run: gradle :app:compileDebugKotlin --no-daemon --stacktrace

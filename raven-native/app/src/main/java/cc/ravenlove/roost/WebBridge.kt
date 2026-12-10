@@ -40,10 +40,24 @@ class WebBridge(private val activity: MainActivity) {
     // 归巢登录 token：通知栏快捷回复要拿它发消息，前端登录成功后同步进来
     @JavascriptInterface
     fun saveRavenToken(token: String) {
-        if (token.isEmpty()) return
+        val prefs = activity.getSharedPreferences("roost_native", Context.MODE_PRIVATE)
+        val previous = prefs.getString("raven_token", "")
+        if (token.isEmpty()) {
+            prefs.edit().remove("raven_token").remove("direct_push_cursor").apply()
+            activity.stopService(android.content.Intent(activity, NativePushService::class.java))
+            return
+        }
+        if (previous != token) {
+            activity.stopService(android.content.Intent(activity, NativePushService::class.java))
+            prefs.edit().remove("direct_push_cursor").apply()
+        }
         activity.getSharedPreferences("roost_native", Context.MODE_PRIVATE)
             .edit().putString("raven_token", token).apply()
+        activity.runOnUiThread { NativePushService.startIfEnabled(activity) }
     }
+
+    @JavascriptInterface
+    fun openNativePushSettings() { activity.runOnUiThread { NativePushSettings.show(activity) } }
 
     // blob: 下载兜底：DownloadManager 只认 http/https，「搬家」导出这类 blob: URL
     // 由 MainActivity 注入的 JS 把内容读成 base64 送回来，原生写进 Download 目录

@@ -560,6 +560,14 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
     </div>
   </div>
 
+  <div id="native-push-settings" style="display:none;text-align:center;margin:8px">
+    <button type="button" onclick="RoostNative.openNativePushSettings()" style="border:0;background:none;color:var(--text-secondary);padding:10px">直连通知设置</button>
+  </div>
+  <script>
+    if (typeof RoostNative !== 'undefined' && typeof RoostNative.openNativePushSettings === 'function') {
+      document.getElementById('native-push-settings').style.display = 'block'
+    }
+  </script>
   <div class="section-label">主要入口</div>
   <div class="section">
     <div class="card-row">

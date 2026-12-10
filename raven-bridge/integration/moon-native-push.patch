@@ -1,0 +1,17 @@
+diff --git a/routes/push.js b/routes/push.js
+--- a/routes/push.js
++++ b/routes/push.js
+@@ -6,1 +6,4 @@
+ const router = express.Router();
++const nativePushFeed = require('../native-push-feed').createNativePushFeed(db.getDb());
++// /push is already guarded by requireBearer in server.js.
++router.get('/native-stream', (req, res) => nativePushFeed.subscribe(req, res));
+@@ -106,1 +109,8 @@
+ async function broadcastPush(payload, ttl = 21600, target = 'all', permitted = () => true) {
++  if (!permitted()) return 0;
++  try {
++    payload = nativePushFeed.publish(payload, ttl, target);
++  } catch (_) {
++    // Keep FCM working if the local feed fails; never log message bodies.
++    console.error('[native-push] enqueue_failed');
++  }

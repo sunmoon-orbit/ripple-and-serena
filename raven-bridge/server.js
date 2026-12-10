@@ -1273,6 +1273,7 @@ const handleCcSettings = ccSettings.createHandler(ccSettings.createStore({
   },
 })
 
+const nativePushStream = require('./native-push').createNativePushProxy({ authorized: ravenBearerValid, moonToken: MOON_TOKEN })
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
@@ -1283,6 +1284,10 @@ const server = http.createServer((req, res) => {
   let url
   try { url = new URL(req.url, 'http://localhost') } catch { res.writeHead(400); res.end(); return }
   if (!validPathname(url.pathname)) { res.writeHead(400); res.end(); return }
+  if (req.method === 'GET' && url.pathname === '/raven/push/native-stream') {
+    nativePushStream(req, res)
+    return
+  }
 
   // 言叽远程 MCP：浏览器只持有言叽原本就需要的 moon-memory 会话凭据；
   // MCP 的手动凭据、OAuth verifier/client secret/access/refresh token 全留在后端 600 文件。
