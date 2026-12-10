@@ -224,6 +224,59 @@ export async function sendFile({ baseUrl, token }, to, source, filename = 'voice
   return id
 }
 
+export async function sendVoice({ baseUrl, token }, to, source, { playtime, sampleRate = 24000, encodeType = 6, includeSize = true } = {}, contextToken) {
+  const raw = Buffer.from(source)
+  if (!raw.length) throw new Error('voice is empty')
+  const requestedDuration = Number(playtime)
+  if (!Number.isFinite(requestedDuration) || requestedDuration <= 0) throw new Error('voice playtime is required')
+  const duration = Math.round(requestedDuration)
+  const aesKey = crypto.randomBytes(16)
+  const aesKeyHex = aesKey.toString('hex')
+  const filekey = crypto.randomBytes(16).toString('hex')
+  const upload = assertBusinessOk('getuploadurl', await post(baseUrl, token, 'ilink/bot/getuploadurl', {
+    filekey,
+    media_type: 4,
+    to_user_id: to,
+    rawsize: raw.length,
+    rawfilemd5: crypto.createHash('md5').update(raw).digest('hex'),
+    filesize: encryptedSize(raw.length),
+    no_need_thumb: true,
+    aeskey: aesKeyHex,
+  }, 15000))
+  let uploadUrl = upload.upload_full_url
+  if (!uploadUrl && upload.upload_param) {
+    uploadUrl = `https://novac2c.cdn.weixin.qq.com/c2c/upload?encrypted_query_param=${encodeURIComponent(upload.upload_param)}&filekey=${encodeURIComponent(filekey)}`
+  }
+  if (!uploadUrl) throw new Error('getuploadurl returned no upload URL')
+
+  const encrypted = encryptMedia(raw, aesKey)
+  const encryptedParam = await uploadMedia(uploadUrl, encrypted)
+  const id = clientId()
+  const result = await post(baseUrl, token, 'ilink/bot/sendmessage', {
+    msg: {
+      from_user_id: '', to_user_id: to, client_id: id,
+      message_type: 2, message_state: 2,
+      item_list: [{
+        type: 3,
+        voice_item: {
+          media: {
+            encrypt_query_param: encryptedParam,
+            aes_key: Buffer.from(aesKeyHex, 'utf8').toString('base64'),
+            encrypt_type: 1,
+          },
+          encode_type: encodeType,
+          bits_per_sample: 16,
+          sample_rate: sampleRate,
+          playtime: duration,
+          ...(includeSize ? { size: raw.length } : {}),
+        },
+      }],
+      context_token: contextToken,
+    },
+  }, 15000)
+  assertBusinessOk('sendmessage', result)
+  return id
+}
 export const extractText = (msg) => {
   const parts = []
   for (const it of msg.item_list || []) {

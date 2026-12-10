@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import test from 'node:test'
-import { sendFile, sendImage, extractText, voiceInfo } from './ilink.mjs'
+import { sendFile, sendImage, sendVoice, extractText, voiceInfo } from './ilink.mjs'
 import { splitReply, stickerFilename } from './message-format.mjs'
 import { cleanVoiceText, countSuccessfulVoice, planVoiceReply } from './voice-policy.mjs'
 
@@ -131,4 +131,48 @@ test('sendFile 完成取地址、AES 上传和文件消息发送', async (t) => 
   assert.equal(sent.item_list[0].file_item.len, String(Buffer.byteLength('fake mp3 bytes')))
   assert.equal(sent.item_list[0].file_item.media.encrypt_query_param, 'file-download-token')
   assert.equal(Buffer.from(sent.item_list[0].file_item.media.aes_key, 'base64').toString('utf8').length, 32)
+})
+
+test('sendVoice 用 VOICE 上传并带齐 SILK 气泡字段', async (t) => {
+  let sent
+  const server = http.createServer((req, res) => {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+    req.on('end', () => {
+      const body = Buffer.concat(chunks)
+      if (req.url === '/upload') {
+        res.writeHead(200, { 'x-encrypted-param': 'voice-download-token' }); res.end(); return
+      }
+      const json = JSON.parse(body.toString('utf8'))
+      if (req.url === '/ilink/bot/getuploadurl') {
+        assert.equal(json.media_type, 4)
+        assert.equal(json.rawsize, Buffer.byteLength('fake silk bytes'))
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ ret: 0, upload_full_url: `http://127.0.0.1:${server.address().port}/upload` }))
+        return
+      }
+      if (req.url === '/ilink/bot/sendmessage') {
+        sent = json.msg
+        res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ret: 0 })); return
+      }
+      res.writeHead(404); res.end()
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  await sendVoice(
+    { baseUrl: `http://127.0.0.1:${server.address().port}`, token: 'test' },
+    'user',
+    Buffer.from('fake silk bytes'),
+    { playtime: 2171, sampleRate: 24000, encodeType: 6 },
+    'ctx',
+  )
+  const item = sent.item_list[0]
+  assert.equal(item.type, 3)
+  assert.equal(item.voice_item.encode_type, 6)
+  assert.equal(item.voice_item.bits_per_sample, 16)
+  assert.equal(item.voice_item.sample_rate, 24000)
+  assert.equal(item.voice_item.playtime, 2171)
+  assert.equal(item.voice_item.size, Buffer.byteLength('fake silk bytes'))
+  assert.equal(item.voice_item.media.encrypt_query_param, 'voice-download-token')
 })
