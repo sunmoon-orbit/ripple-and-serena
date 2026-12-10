@@ -37,7 +37,8 @@
 
 ## 验证
 
-离线测试：node --test raven-bridge/test/native-push.test.js（需要现有 better-sqlite3）。
+离线测试：node --test raven-bridge/test/native-push.test.js raven-bridge/integration/native-push-feed.test.js。
+后一个测试需要通过 NODE_PATH 指向记忆库开发目录现有 node_modules（better-sqlite3），不新增桥生产依赖。
 覆盖跨通道 ID 一致、言叽隔离、数据库重开后补发、游标续传、过期丢弃、
 匿名 localhost 访问拒绝、上游认证转发与非法游标拒绝。
 完整桥回归已通过 106 项。
@@ -54,7 +55,8 @@ https://developer.android.com/develop/background-work/services/fgs/service-types
 
 ## 尚待确认
 
-- CI Kotlin 编译结果和真机测试。
+- CI Kotlin 编译已通过：https://github.com/sunmoon-orbit/ripple-and-serena/actions/runs/48643354623
+- 待复核部署及真机测试。
 - 用户睡眠/勿扰模式仍可压制提醒，直连不会绕过。
 - 持久 ID 去重与本地系统通知不是数据库原子事务；强杀发生在两者之间仍有极小丢失窗口。
 - 复用现有点击行为（打开归巢）和快捷回复；没有新增跳转语义。
