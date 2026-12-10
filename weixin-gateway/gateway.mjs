@@ -59,7 +59,7 @@ async function stickerHint() {
   try {
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 5000)
     const res = await fetch('http://127.0.0.1:3400/raven/stickers/index.json', { signal: ctl.signal }); clearTimeout(timer)
-    const list = ((await res.json()).stickers || []).filter((x) => x && x.ai !== false && typeof x.file === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x.file))
+    const list = ((await res.json()).stickers || []).filter((x) => x && x.ai === true && typeof x.file === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x.file))
     list.sort((a, b) => (b.kept ? 2 : 0) + (b.mine ? 1 : 0) - ((a.kept ? 2 : 0) + (a.mine ? 1 : 0)))
     const lines = list.slice(0, 50).map((x) => `${x.file}｜${String(x.name || '').replace(/\s+/g, ' ').slice(0, 24)}`)
     const text = lines.length ? `\n\n【能发的贴图（只能用下面这些，文件名要一字不差）】想发贴图时，单独写一行 ![意思](https://memory.ravenlove.cc/raven/stickers/文件名)，别只写「抱抱」「比心」这种文字；不想发就不发，一次最多一张。\n${lines.join('\n')}` : ''
@@ -70,7 +70,8 @@ async function stickerHint() {
 async function think(userText) {
   if (!cfg.apiKey || !cfg.model) throw new Error('还没有设置 API（钥匙、模型）')
   const provider = cfg.provider === 'anthropic' ? 'anthropic' : 'openai'
-  const sys = (cfg.globalInstruction ? cfg.globalInstruction.trim() + WECHAT_RULES + await stickerHint() : cfg.system) + `\n\n（现在北京时间 ${bj()}）`
+  const baseSystem = cfg.globalInstruction ? cfg.globalInstruction.trim() : cfg.system
+  const sys = baseSystem + WECHAT_RULES + await stickerHint() + `\n\n（现在北京时间 ${bj()}）`
   let h = histLines().slice(-Math.max(2, cfg.history)).map(({ role, content }) => ({ role, content }))
   while (h.length && h[0].role !== 'user') h.shift()       // Anthropic 要求第一条是 user
   const msgs = [...h, { role: 'user', content: userText }]
