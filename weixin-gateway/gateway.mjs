@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import * as il from './ilink.mjs'
+import { splitReply } from './message-format.mjs'
 
 const PORT = Number(process.env.WEIXIN_GW_PORT || 3520)
 const DIR = path.join(os.homedir(), 'raven-private', 'weixin')
@@ -36,7 +37,7 @@ const histAppend = (role, content) => fs.appendFileSync(F('history.jsonl'), JSON
 const logAppend = (o) => fs.appendFileSync(F('log.jsonl'), JSON.stringify({ ts: now(), at: bj(), ...o }) + '\n', { mode: 0o600 })
 
 // ---------- 脑：调用她指定的 API（OpenAI 兼容 / Anthropic 原生，地址规则抄言叽 buildApiUrl）
-const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语；想分几条发，就用 [MSG] 隔开（最多 3 条，会真的分成几条消息发出去）；不用 markdown 标题和列表；贴图和语音标签这里还发不了，别写。`
+const WECHAT_RULES = `\n\n【微信里的格式（只管格式，说话的性格仍然照上面的指令）】像发微信：简短口语；想分几条发，就用 [MSG] 隔开（最多 3 条，会真的分成几条消息发出去）；不用 markdown 标题和列表。已知贴图可以照原有清单写成 ![意思](https://memory.ravenlove.cc/raven/stickers/文件名)，除此以外不要写图片或语音标签。`
 function buildUrl(baseUrl, provider) {
   let url = (baseUrl || '').trim().replace(/\/$/, '')
   if (provider === 'anthropic') {
@@ -89,21 +90,57 @@ function describe() {
   return `当前：${cfg.label || '（未命名）'}\nAPI：${cfg.provider || 'openai'} · ${host || '默认地址'}\n模型：${cfg.model || '未设置'}\n回复标记：${cfg.tag ? '开' : '关'}\n记着最近 ${cfg.history} 条\n北京时间 ${bj()}`
 }
 
-// 清掉微信发不了的东西（贴图 markdown、语音标签），再按 [MSG] 分段；最多 3 段，多的并进最后一段（微信连发太多会限流）
-function prepare(text) {
-  const t = text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[(?:breath|laughter|sigh|laugh)\]/gi, '').trim()
-  let parts = t.split(/\s*\[MSG\]\s*/).map((x) => x.trim()).filter(Boolean)
-  if (!parts.length) parts = [t || '…']
-  if (parts.length > 3) parts = [parts[0], parts[1], parts.slice(2).join('\n')]
-  return parts
+let stickerCache = { until: 0, files: new Set() }
+async function allowedStickers() {
+  if (stickerCache.until > now()) return stickerCache.files
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 5000)
+  try {
+    const res = await fetch('http://127.0.0.1:3400/raven/stickers/index.json', { signal: ctl.signal })
+    if (!res.ok) throw new Error(`sticker index ${res.status}`)
+    const data = await res.json()
+    const files = new Set((data.stickers || []).filter((item) => item?.ai === true && typeof item.file === 'string').map((item) => item.file))
+    stickerCache = { until: now() + 5 * 60e3, files }
+    return files
+  } catch (e) {
+    logAppend({ ev: 'sticker-index', ok: false, err: String(e.message || e).slice(0, 120) })
+    return stickerCache.files
+  } finally { clearTimeout(timer) }
+}
+async function stickerBytes(file) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000)
+  try {
+    const res = await fetch(`http://127.0.0.1:3400/raven/stickers/${encodeURIComponent(file)}`, { signal: ctl.signal })
+    if (!res.ok) throw new Error(`sticker ${res.status}`)
+    const announced = Number(res.headers.get('content-length') || 0)
+    if (announced > 10 * 1024 * 1024) throw new Error('sticker too large')
+    const bytes = Buffer.from(await res.arrayBuffer())
+    if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('invalid sticker size')
+    return bytes
+  } finally { clearTimeout(timer) }
 }
 async function reply(to, text, split = true) {
   const ct = ctxTokens.get(to)
-  const chunks = []
-  for (const part of (split ? prepare(text) : [text])) {
-    for (let s = part; s.length;) { let cut = s.length <= 1200 ? s.length : (s.lastIndexOf('\n', 1200) > 400 ? s.lastIndexOf('\n', 1200) : 1200); chunks.push(s.slice(0, cut).trim()); s = s.slice(cut) }
+  const hasImage = /!\[[^\]]*\]\([^)]*\)/.test(text)
+  const events = split ? splitReply(text, hasImage ? await allowedStickers() : new Set()) : [{ type: 'text', text }]
+  const queue = []
+  for (const event of events) {
+    if (event.type === 'sticker') { queue.push(event); continue }
+    for (let s = event.text; s.length;) {
+      const cut = s.length <= 1200 ? s.length : (s.lastIndexOf('\n', 1200) > 400 ? s.lastIndexOf('\n', 1200) : 1200)
+      queue.push({ type: 'text', text: s.slice(0, cut).trim() }); s = s.slice(cut)
+    }
   }
-  for (const c of chunks.filter(Boolean)) { await il.sendText(creds, to, c, ct); await new Promise((r) => setTimeout(r, 1200)) }
+  for (const event of queue.filter((item) => item.type === 'sticker' || item.text)) {
+    if (event.type === 'sticker') {
+      try { await il.sendImage(creds, to, await stickerBytes(event.file), ct) }
+      catch (e) {
+        const err = String(e.message || e).slice(0, 160)
+        logAppend({ ev: 'sticker-send', file: event.file, ok: false, err })
+        await il.sendText(creds, to, event.alt ? `（${event.alt}，贴图没发出去）` : '（贴图没发出去）', ct)
+      }
+    } else await il.sendText(creds, to, event.text, ct)
+    await new Promise((r) => setTimeout(r, 1200))
+  }
 }
 
 async function onMessage(msg) {
@@ -115,8 +152,16 @@ async function onMessage(msg) {
   if (mid && seen.has(String(mid))) return
   if (mid) { seen.add(String(mid)); if (seen.size > 500) seen.delete(seen.values().next().value) }
   const text = il.extractText(msg).trim()
+  const voices = il.voiceInfo(msg)
   lastMsgAt = now()
-  if (!text) { await reply(from, '我现在只看得懂文字，图片和语音先发文字给我。'); return }
+  if (!text) {
+    if (voices.length) {
+      logAppend({ ev: 'voice-without-transcript', voices })
+      await reply(from, '语音收到了，但微信这次没附转文字，我还听不到内容。你先打字告诉我，或者再发一次试试。')
+    } else await reply(from, '我现在还看不懂这条消息，先发文字给我。')
+    return
+  }
+  if (voices.length) logAppend({ ev: 'voice-transcript', voices })
   if (text === '/当前' || text === '/current') { await reply(from, describe()); return }
   if (text === '/清空') { try { fs.unlinkSync(F('history.jsonl')) } catch {} await reply(from, '好，这边记着的对话清空了。'); return }
   if (text === '/帮助') { await reply(from, '/当前 看是谁在回、用哪个 API\n/清空 清掉这边记着的对话\n其它的直接聊。'); return }
