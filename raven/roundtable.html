@@ -285,7 +285,30 @@ const KAOMOJI_SEED = [
 const token = () => localStorage.getItem('raven-token') || ''
 let avatarUrls = { aying: '', lianyan: '', yao: '' }
 
-document.documentElement.setAttribute('data-theme', (t => t === 'dark' ? '' : t)(localStorage.getItem('raven-theme') || 'dark'))
+document.documentElement.setAttribute('data-theme', (t => t === 'dark' || t === 'custom' ? '' : t)(localStorage.getItem('raven-theme') || 'dark'))
+// 1210 她：圆桌背景黑黑的。她在归巢用的是「我的调色」(custom)，这页原来不认，一律显示成深夜。
+// 这里照归巢的算法，用她存的五色推出这页用得上的几个变量
+;(function applyCustomPalette() {
+  try {
+    if (localStorage.getItem('raven-theme') !== 'custom') return
+    const cfg = JSON.parse(localStorage.getItem('raven-custom-theme') || 'null')
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v.toLowerCase() : null
+    if (!cfg || !hex(cfg.background) || !hex(cfg.accent) || !hex(cfg.text)) return
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+    const toHex = c => '#' + c.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('')
+    const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t)
+    const lum = c => { const [r, g, b] = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const bg = rgb(cfg.background), ac = rgb(cfg.accent), tx = rgb(cfg.text), dark = lum(bg) < 0.25
+    const root = document.documentElement.style
+    root.setProperty('--bg', toHex(bg))
+    root.setProperty('--surface', toHex(mix(bg, tx, dark ? 0.07 : 0.05)))
+    root.setProperty('--surface2', toHex(mix(bg, tx, dark ? 0.12 : 0.09)))
+    root.setProperty('--border', `rgba(${tx.join(',')},.14)`)
+    root.setProperty('--text', toHex(tx))
+    root.setProperty('--text-dim', toHex(mix(tx, bg, 0.45)))
+    root.setProperty('--accent', toHex(ac))
+  } catch {}
+})()
 marked.use({ breaks: true, gfm: true })
 const PURIFY = { ALLOWED_URI_REGEXP: /^(?:https?:|\/raven\/)/i }
 const $ = id => document.getElementById(id)
