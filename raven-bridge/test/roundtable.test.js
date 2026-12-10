@@ -12,6 +12,9 @@ function fixture() {
   const crossing = {
     diagnostics: () => ({ childState: 'online', activeTurn: false, startingTurn: false, pendingApprovals: 0, activeOwner: null, orphaned: false }),
     startInternalTurn: async () => ({ threadId: 'thread-1', turnId: 'turn-1' }),
+    listInternalModels: async () => [{ id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', supportedReasoningEfforts: [{ reasoningEffort: 'medium' }], defaultReasoningEffort: 'medium' }],
+    validateInternalModel: async choice => ({ model: choice.model, effort: choice.effort || 'medium', inputModalities: ['text', 'image'] }),
+
     respondInternalApproval: data => ({ requestId: data.requestId, outcome: data.choice }),
   }
   const moonGet = async path => {
@@ -92,6 +95,21 @@ test('roundtable avatars persist safe upload URLs and broadcast updates', async 
   })
   assert.equal(rejected.status, 400)
   assert.equal(rejected.body.error, 'invalid_avatar_url')
+})
+
+test('roundtable Codex models are live-listed, validated and persisted', async () => {
+  const { service, states } = fixture()
+  const listed = await http(service, 'GET', '/raven/roundtable/codex-models')
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.models[0].model, 'gpt-test')
+  assert.equal(listed.body.selected, null)
+
+  const saved = await http(service, 'PUT', '/raven/roundtable/codex-models', {
+    model: 'gpt-test', effort: 'medium',
+  })
+  assert.equal(saved.status, 200)
+  assert.equal(saved.body.selected.model, 'gpt-test')
+  assert.deepEqual(JSON.parse(states.get('roundtable_codex_model_v1')), saved.body.selected)
 })
 
 test('ambiguous turn startup is durably blocked and never retried as text-only', async () => {

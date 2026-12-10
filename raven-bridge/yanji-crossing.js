@@ -510,13 +510,14 @@ function createCrossingService(options = {}) {
     abandon(clientId)
   }
 
-  async function startInternalTurn({ threadId = '', text, clientUserMessageId = '', images = [] } = {}) {
+  async function startInternalTurn({ threadId = '', text, clientUserMessageId = '', images = [], model = '', effort = '' } = {}) {
     if (activeTurn || startingTurn) throw new Error('已有 Codex 任务正在运行；圆桌已排队')
     const content = String(text || '').trim()
     if (!content) throw new Error('圆桌消息为空')
     startingTurn = { owner: 'roundtable', threadId: String(threadId || '') }
     try {
       await ensureOnline()
+      const choice = model ? await modelControls.validate({ model, effort }) : null
       let selected = String(threadId || '')
       if (selected) {
         const resumed = await adapter.request('thread/resume', {
@@ -527,18 +528,21 @@ function createCrossingService(options = {}) {
       } else {
         const started = await adapter.request('thread/start', {
           cwd, sandbox: 'workspace-write', approvalPolicy: 'untrusted', approvalsReviewer: 'user',
+          ...threadOverrides(choice),
         })
         selected = started.thread?.id || ''
         if (!selected) throw new Error('Codex 未返回圆桌线程编号')
       }
       const result = await adapter.request('turn/start', {
         threadId: selected, input: [...input(content), ...images.map(p => ({ type: 'localImage', path: String(p) }))], clientUserMessageId: String(clientUserMessageId || ''),
+        ...(choice ? { model: choice.model, effort: choice.effort } : {}),
         approvalPolicy: 'untrusted', approvalsReviewer: 'user',
         sandboxPolicy: { type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false },
       })
       const turnId = result.turn?.id
       if (!turnId) throw new Error('Codex 未返回任务编号')
       activeTurn = { clientId: null, owner: 'roundtable', threadId: selected, turnId, imageAllowed: false }
+      if (choice) rememberChoice(selected, choice)
       return { threadId: selected, turnId, turn: result.turn }
     } finally {
       startingTurn = null
@@ -548,6 +552,16 @@ function createCrossingService(options = {}) {
   async function readInternalThread(threadId) {
     await ensureOnline()
     return adapter.request('thread/read', { threadId: String(threadId || ''), includeTurns: true })
+  }
+
+  async function listInternalModels(refresh = true) {
+    await ensureOnline()
+    return modelControls.list(refresh)
+  }
+
+  async function validateInternalModel(choice) {
+    await ensureOnline()
+    return modelControls.validate(choice)
   }
 
   function respondInternalApproval(data = {}) {
@@ -592,7 +606,7 @@ function createCrossingService(options = {}) {
   }
   return {
     handle, disconnect, adapter, uploads, canReceive, getActiveTurn: () => activeTurn, diagnostics, publishRateLimits,
-    startInternalTurn, readInternalThread, respondInternalApproval,
+    startInternalTurn, readInternalThread, listInternalModels, validateInternalModel, respondInternalApproval,
   }
 }
 

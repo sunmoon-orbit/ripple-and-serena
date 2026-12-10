@@ -55,6 +55,7 @@ function publicMessage(message) {
 
 const AVATAR_PEOPLE = new Set(['aying', 'lianyan', 'yao'])
 const AVATAR_STATE_KEY = 'roundtable_avatars_v1'
+const CODEX_MODEL_STATE_KEY = 'roundtable_codex_model_v1'
 
 function safeAvatarUrl(value) {
   const raw = String(value || '').trim()
@@ -231,11 +232,15 @@ function createRoundtable(options) {
     const patchAll = (status, extra) => Promise.all(batch.map(d => patchDelivery(d.id, status, extra)))
     try {
       const state = await moonGet('/roundtable/state/codex_thread_id')
+      const modelState = await moonGet(`/roundtable/state/${CODEX_MODEL_STATE_KEY}`).catch(() => ({ value: '' }))
+      let modelChoice = {}
+      try { modelChoice = JSON.parse(modelState.value || '{}') } catch {}
       let threadId = state.value || ''
       let recent = []
       if (!threadId) recent = (await moonGet('/roundtable/messages?limit=12')).messages || []
       const turnArgs = {
         threadId,
+        ...(modelChoice.model ? { model: modelChoice.model, effort: modelChoice.effort } : {}),
         text: codexEnvelope(message, recent, !threadId),
         clientUserMessageId: delivery.message.id,
         images: attachmentFiles(message, options.uploadDir).filter(f => f.image).map(f => f.file),
@@ -367,6 +372,31 @@ function createRoundtable(options) {
         const suffix = `${url.searchParams.get('after') ? `&after=${encodeURIComponent(url.searchParams.get('after'))}` : ''}`
         const data = await moonGet(`/roundtable/messages?limit=${Math.min(Number(url.searchParams.get('limit')) || 100, 200)}${suffix}`)
         return json(res, 200, { ...data, messages: (data.messages || []).map(publicMessage) })
+      }
+      if (req.method === 'GET' && url.pathname === '/raven/roundtable/codex-models') {
+        const [models, saved] = await Promise.all([
+          crossing.listInternalModels(true),
+          moonGet(`/roundtable/state/${CODEX_MODEL_STATE_KEY}`).catch(() => ({ value: '' })),
+        ])
+        let selected = null
+        try { selected = JSON.parse(saved.value || 'null') } catch {}
+        return json(res, 200, { models, selected })
+      }
+      if (req.method === 'PUT' && url.pathname === '/raven/roundtable/codex-models') {
+        const diag = crossing.diagnostics()
+        if (diag.activeTurn || diag.startingTurn) throw Object.assign(new Error('曜正在回复，等这一轮结束再切模型'), { status: 409 })
+        const body = await readJson(req)
+        let choice
+        try {
+          choice = await crossing.validateInternalModel({
+            model: compactText(body.model, 160),
+            effort: compactText(body.effort, 40),
+          })
+        } catch (error) {
+          throw Object.assign(new Error(error.message), { status: 400 })
+        }
+        await request(`/roundtable/state/${CODEX_MODEL_STATE_KEY}`, { value: JSON.stringify(choice) }, 'PUT')
+        return json(res, 200, { selected: choice })
       }
       if (req.method === 'GET' && url.pathname === '/raven/roundtable/status') return json(res, 200, { agents: await status() })
       if (req.method === 'GET' && url.pathname === '/raven/roundtable/avatars') return json(res, 200, { avatars: await avatars() })
