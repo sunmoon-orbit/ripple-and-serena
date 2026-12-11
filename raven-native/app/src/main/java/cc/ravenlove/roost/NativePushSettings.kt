@@ -5,6 +5,10 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
+import android.view.View
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -25,33 +29,55 @@ object NativePushSettings {
     fun show(activity: MainActivity) {
         val prefs = activity.getSharedPreferences("roost_native", Context.MODE_PRIVATE)
         val dialog = Dialog(activity)
-        val ink = Color.parseColor("#604F46")
-        val accent = Color.parseColor("#AA7655")
+        val ink = Color.parseColor("#485345")
+        val accent = Color.parseColor("#748264")
+        val muted = Color.parseColor("#73766D")
+        val line = Color.parseColor("#DDDCD3")
+        val paper = Color.parseColor("#F6F5EF")
         fun dp(n: Int) = (n * activity.resources.displayMetrics.density).toInt()
-        fun rounded(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(24).toFloat() }
+        fun rounded(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(12).toFloat() }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(20))
-            background = rounded(Color.parseColor("#FAF5EE"))
+            setPadding(dp(28), dp(28), dp(28), dp(20))
+            background = rounded(paper)
+        }
+        var section = content
+        fun divider() {
+            section.addView(View(activity).apply { setBackgroundColor(line) },
+                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(16); bottomMargin = dp(16) })
         }
         fun label(text: String, size: Float = 14f): TextView = TextView(activity).apply {
-            this.text = text; textSize = size; setTextColor(ink)
+            this.text = text; textSize = size; setTextColor(if (size >= 20f) ink else muted)
+            setLineSpacing(dp(4).toFloat(), 1f)
             setPadding(0, dp(7), 0, dp(7))
-            content.addView(this)
+            section.addView(this)
         }
-        label("窗边的消息", 23f)
-        label("推送设置 · 直连与 Google 兜底", 12f)
+        label("窗 边 来 信", 24f).apply {
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            gravity = Gravity.CENTER; letterSpacing = 0.12f
+        }
+        label("N O T I F I C A T I O N S", 10f).gravity = Gravity.CENTER
+        divider()
         val status = label("")
+        content.removeView(status)
         val toggle = Switch(activity).apply {
-            text = "保持直连通知"; setTextColor(ink)
+            text = "保持直连"; setTextColor(ink); textSize = 16f
+            thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(accent, Color.parseColor("#AAA99E")))
+            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.parseColor("#D3D9CA"), line))
+            switchPadding = dp(20)
             isChecked = NativePushService.enabled(activity)
             minHeight = dp(48)
         }
         content.addView(toggle)
-        label("直连需要常驻服务通知，我们不会偷偷隐藏它。系统是否显示状态栏图标，由通知设置控制。关闭直连不会关闭 Google 兜底。")
-        label("常驻通知文案", 13f)
+        label("留一条连接，等消息轻轻抵达。\n开启时保留常驻通知；关闭后仍有 Google 兜底。", 12f)
+        divider()
+        label("通知上的一句话", 13f)
         val caption = EditText(activity).apply {
             setSingleLine(true); setTextColor(ink); textSize = 15f
+            setHintTextColor(muted)
+            backgroundTintList = ColorStateList.valueOf(accent)
+            setPadding(0, dp(12), 0, dp(12))
+            minimumHeight = dp(48)
             hint = "窗边留一盏灯，等消息来"
             setText(prefs.getString("direct_push_caption", "窗边留一盏灯，等消息来"))
             filters = arrayOf(InputFilter.LengthFilter(60))
@@ -61,11 +87,13 @@ object NativePushSettings {
         val feedback = label("", 12f)
         fun button(text: String, action: () -> Unit) {
             val b = Button(activity).apply {
-                this.text = text; isAllCaps = false; setTextColor(ink)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#EDE0D2"))
+                this.text = text; isAllCaps = false; setTextColor(accent)
+                textSize = 14f; letterSpacing = 0.06f; gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0); minWidth = 0; stateListAnimator = null
+                background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#24748264")), ColorDrawable(Color.TRANSPARENT), ColorDrawable(Color.WHITE))
                 setOnClickListener { action() }
             }
-            content.addView(b, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+            section.addView(b, LinearLayout.LayoutParams(-1, dp(48)))
         }
         toggle.setOnCheckedChangeListener { _, checked ->
             if (checked && prefs.getString("raven_token", "").isNullOrBlank()) {
@@ -84,6 +112,25 @@ object NativePushSettings {
             feedback.text = "文案已保存。"
             caption.clearFocus()
         }
+        divider()
+        val details = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val expand = Button(activity).apply {
+            text = "连接详情与系统设置    ＋"; isAllCaps = false; textSize = 14f
+            setTextColor(muted); gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0); stateListAnimator = null
+            background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#24748264")), ColorDrawable(Color.TRANSPARENT), ColorDrawable(Color.WHITE))
+            setOnClickListener {
+                val open = details.visibility != View.VISIBLE
+                details.visibility = if (open) View.VISIBLE else View.GONE
+                text = if (open) "连接详情与系统设置    −" else "连接详情与系统设置    ＋"
+                contentDescription = if (open) "连接详情与系统设置，已展开" else "连接详情与系统设置，已收起"
+            }
+            contentDescription = "连接详情与系统设置，已收起"
+        }
+        content.addView(expand, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(details)
+        section = details
+        details.addView(status)
         button("重试 Google 推送注册") { activity.retryFcmToken(); feedback.text = "已请求重试；拿到凭证不代表消息已经送达。" }
         button("系统通知设置") {
             activity.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
@@ -93,12 +140,15 @@ object NativePushSettings {
             catch (_: Exception) { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName))) }
         }
         label("vivo 请允许自启动、后台运行，并锁定最近任务。直连也需要手机能访问服务器；关代理不一定仍可达。", 12f)
-        button("完成") { dialog.dismiss() }
+        section = content
+        divider()
+        button("完 成") { dialog.dismiss() }
         val scroll = ScrollView(activity).apply { addView(content); isFillViewport = false }
         dialog.setContentView(scroll)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.show()
         dialog.window?.apply {
+            setDimAmount(0.3f)
             setGravity(Gravity.CENTER)
             setLayout(minOf(dp(380), activity.resources.displayMetrics.widthPixels - dp(32)), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
@@ -114,7 +164,7 @@ object NativePushSettings {
                 status.text = "直连：" + state + "\n最近直连接收：" + received +
                     "\nGoogle 兜底：" + (if (fcm) "尚无凭证" else "已有凭证，非送达确认") +
                     "\n电池优化：" + (if (batteryFree) "不限制" else "仍受限制")
-                status.setTextColor(accent)
+                status.setTextColor(muted)
                 handler.postDelayed(this, 1500)
             }
         }
