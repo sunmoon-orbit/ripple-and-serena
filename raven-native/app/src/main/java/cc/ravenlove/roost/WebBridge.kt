@@ -59,6 +59,15 @@ class WebBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun openNativePushSettings() { activity.runOnUiThread { NativePushSettings.show(activity) } }
 
+    @JavascriptInterface
+    fun getNativePushState(): String {
+        val prefs = activity.getSharedPreferences("roost_native", Context.MODE_PRIVATE)
+        val enabled = NativePushService.enabled(activity)
+        val status = if (enabled) prefs.getString("direct_push_status", "等待连接") else "直连已关闭"
+        return org.json.JSONObject().put("connected", enabled && status == "已连接")
+            .put("status", status).toString()
+    }
+
     // blob: 下载兜底：DownloadManager 只认 http/https，「搬家」导出这类 blob: URL
     // 由 MainActivity 注入的 JS 把内容读成 base64 送回来，原生写进 Download 目录
     @JavascriptInterface

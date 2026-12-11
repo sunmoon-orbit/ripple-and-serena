@@ -146,3 +146,13 @@ test('a failed history subscription returns an error instead of escaping the han
   await service.handleWs({ send: data => sent.push(JSON.parse(data)) }, { type: 'roundtable/subscribe' })
   assert.equal(sent[0].type, 'roundtable/error')
 })
+
+ test('human replies preserve replyTo over WS and HTTP', async () => {
+  const {service, posts} = fixture()
+  await service.handleWs({send(){}}, {type:'roundtable/send',cid:'reply-1',text:'引用回答',replyTo:'original'})
+  assert.equal(posts.find(p=>p.path==='/roundtable/messages').body.replyTo,'original')
+  posts.length=0
+  const result=await http(service,'POST','/raven/roundtable/messages',{cid:'reply-2',text:'引用回答',replyTo:'original'})
+  assert.equal(result.status,201)
+  assert.equal(posts.find(p=>p.path==='/roundtable/messages').body.replyTo,'original')
+})

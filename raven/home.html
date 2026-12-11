@@ -560,14 +560,6 @@ html, body { min-height: 100%; background: var(--bg); color: var(--text); font-f
     </div>
   </div>
 
-  <div id="native-push-settings" style="display:none;text-align:center;margin:8px">
-    <button type="button" onclick="RoostNative.openNativePushSettings()" style="border:0;background:none;color:var(--text-secondary);padding:10px">直连通知设置</button>
-  </div>
-  <script>
-    if (typeof RoostNative !== 'undefined' && typeof RoostNative.openNativePushSettings === 'function') {
-      document.getElementById('native-push-settings').style.display = 'block'
-    }
-  </script>
   <div class="section-label">主要入口</div>
   <div class="section">
     <div class="card-row">
@@ -1479,7 +1471,7 @@ async function buildHeatmap() {
 // ── 推送通知 ─────────────────────────────────────────────
 const PUSH_PROXY = ''  // same origin, proxied via raven-bridge
 
-// 原生壳（归巢 APK）：WebView 里 Web Push 是死的，推送只能走 FCM。
+// 原生壳（归巢 APK）：WebView 里 Web Push 是死的，推送支持直连和 FCM 兜底。
 // 壳启动时已经异步把 token 拉好存进 prefs，这里读出来上报服务器。
 const isNativeShell = () => typeof RoostNative !== 'undefined'
 
@@ -1511,7 +1503,15 @@ async function updatePushDot() {
   const dot = document.getElementById('push-dot')
   if (!dot) return
   if (isNativeShell()) {
-    // 原生壳看的是 FCM token 拿没拿到，跟 Web Push 订阅无关
+    // 有凭证不等于已经送达；直连状态由原生服务提供。
+    if (typeof RoostNative.getNativePushState === 'function') {
+      try {
+        const state = JSON.parse(RoostNative.getNativePushState())
+        dot.style.background = state.connected ? 'var(--accent)' : 'var(--text-faint)'
+        document.getElementById('push-chip').title = state.status + ' · 点开推送设置'
+        return
+      } catch {}
+    }
     let ok = false
     try { ok = !!RoostNative.getFcmToken() } catch {}
     dot.style.background = ok ? 'var(--accent)' : 'var(--text-faint)'
@@ -1522,6 +1522,11 @@ async function updatePushDot() {
 }
 
 async function togglePush() {
+  if (isNativeShell() && typeof RoostNative.openNativePushSettings === 'function') {
+    reportFcmToken().then(updatePushDot)
+    RoostNative.openNativePushSettings()
+    return
+  }
   if (isNativeShell()) {
     // 原生壳：没有「取消订阅」这回事，点一下就是重新上报 token
     const ok = await reportFcmToken()

@@ -51,19 +51,25 @@ class NativePushService : Service() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "归巢直连服务", NotificationManager.IMPORTANCE_LOW))
+        refreshNotification()
+        try { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback) } catch (_: Exception) {}
+    }
+
+    private fun refreshNotification() {
+        val prefs = getSharedPreferences("roost_native", MODE_PRIVATE)
         val tap = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle("归巢直连通知")
-            .setContentText("保持连接 · 点开归巢可在直连设置中关闭")
+            .setContentText(prefs.getString("direct_push_caption", "窗边留一盏灯，等消息来") ?: "窗边留一盏灯，等消息来")
             .setOngoing(true).setContentIntent(tap).setSilent(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(ID, notification)
-        try { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback) } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!enabled(this)) { stopSelf(); return START_NOT_STICKY }
+        refreshNotification()
         if (!started) { started = true; worker.execute { connect(0) } }
         return START_STICKY
     }
