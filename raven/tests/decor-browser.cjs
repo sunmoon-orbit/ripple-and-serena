@@ -1,0 +1,86 @@
+// Offline UI regression. NODE_PATH may point to an existing Playwright installation.
+const { chromium } = require('playwright')
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+const root = path.resolve(__dirname, '../..')
+const mime = {'.html':'text/html','.css':'text/css','.js':'application/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'}
+async function offline(page, options = {}) {
+ await page.route('**/*', async route => {
+  const url = new URL(route.request().url())
+  if (url.pathname === '/raven/upload') return route.fulfill({json:{path:'/raven/uploads/test-' + (++options.uploads || (options.uploads=1)) + '.png',name:'test.png'}})
+  if (url.hostname !== 'decor.test') return route.abort()
+  if (options.fail && url.pathname.includes(options.fail)) return route.fulfill({status:404,body:''})
+  if (options.chat && url.pathname === '/chat') return route.fulfill({contentType:'text/html',body:options.chat})
+  const file = path.join(root,url.pathname)
+  if (!file.startsWith(root + '/') || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({status:404,body:'{}'})
+  let body = fs.readFileSync(file)
+  if (url.pathname.endsWith('roundtable.html')) body = body.toString().replace(/<script src=[^>]*><\/script>/g,'')
+  return route.fulfill({body,contentType:mime[path.extname(file)] || 'text/plain'})
+ })
+}
+;(async () => {
+ const browser = await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})})
+ try {
+  for (const viewport of [{width:360,height:800},{width:844,height:390}]) {
+   const page = await browser.newPage({viewport,hasTouch:true,isMobile:true})
+   const errors=[];page.on('pageerror',e=>errors.push(e.message)); await offline(page)
+   await page.goto('http://decor.test/raven/decor.html')
+   await page.getByRole('button',{name:'乌鸦 · 素雅'}).click()
+   await page.waitForFunction(()=>document.querySelector('#preview').dataset.decorBubble==='crow-simple')
+   assert.equal(await page.evaluate(()=>localStorage.getItem('raven-decor-bubble')),null)
+   await page.locator('#use').click()
+   await page.getByRole('button',{name:'乌鸦 · 多装饰'}).click()
+   await page.waitForFunction(()=>document.querySelector('#preview').dataset.decorBubble==='crow-party')
+   await page.locator('#use').click()
+   await page.locator('#tab-pendant').click(); await page.getByRole('button',{name:'乌鸦 · 星月'}).click()
+   await page.waitForFunction(()=>document.querySelector('#preview').dataset.decorPendant==='crow-moon')
+   await page.locator('#use').click(); await page.locator('#sample').click()
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth),false)
+   assert.equal(await page.evaluate(()=>localStorage.getItem('raven-decor-bubble')),'crow-party')
+   await page.reload(); await page.waitForFunction(()=>document.querySelector('#preview').dataset.decorPendant==='crow-moon')
+   await page.locator('#tab-pendant').click(); await page.locator('#clear').click()
+   await page.waitForFunction(()=>!document.querySelector('#preview').dataset.decorPendant)
+   assert.equal(await page.evaluate(()=>localStorage.getItem('raven-decor-bubble')),'crow-party')
+   assert.deepEqual(errors,[]); await page.close()
+   console.log('PASS wardrobe select/preview/save/reload/cancel/layout ' + viewport.width)
+  }
+  const index=fs.readFileSync(path.join(root,'raven/index.html'),'utf8')
+  const style=[...index.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n')
+  const chat='<!doctype html><meta name="viewport" content="width=device-width"><style>'+style+'</style><link rel="stylesheet" href="/raven/decor.css"><div id="chat-messages" style="height:600px;flex:none"></div><script src="/raven/decor.js"></script>'
+  const page=await browser.newPage({viewport:{width:360,height:800}});await offline(page,{chat})
+  await page.addInitScript(()=>{localStorage.setItem('raven-decor-bubble','crow-party');localStorage.setItem('raven-decor-pendant','crow-moon')})
+  await page.goto('http://decor.test/chat');await page.waitForFunction(()=>document.querySelector('#chat-messages').dataset.decorBubble==='crow-party')
+  await page.evaluate(()=>{
+   const wrap=document.createElement('div');wrap.className='msg-wrap'
+   wrap.innerHTML='<label><img class="msg-avatar" src="/raven/avatar-ripple.svg"></label><div class="msg assistant"><div class="msg-body">长消息。'.repeat(1)+'文字'.repeat(150)+'</div></div>'
+   document.querySelector('#chat-messages').append(wrap)
+  })
+  await page.waitForFunction(()=>document.querySelectorAll('.decor-corner').length===4)
+  assert.equal(await page.evaluate(()=>document.querySelector('#chat-messages').scrollWidth > document.querySelector('#chat-messages').clientWidth),false)
+  await page.evaluate(()=>document.querySelector('.msg').classList.add('sticker-msg'))
+  assert.equal(await page.locator('.decor-corner').first().isVisible(),false)
+  await page.evaluate(()=>RavenDecor.save('bubble',''))
+  await page.waitForFunction(()=>!document.querySelector('#chat-messages').dataset.decorBubble)
+  assert.equal(await page.locator('.decor-corner').count(),0)
+  await page.close();console.log('PASS real chat CSS + appended messages + sticker exception + reset')
+  for(const fail of ['crow-party.png','decor.json']) {
+   const p=await browser.newPage();await offline(p,{fail});await p.addInitScript(()=>localStorage.setItem('raven-decor-bubble','crow-party'))
+   await p.goto('http://decor.test/raven/decor.html');await p.waitForFunction(()=>document.querySelector('#retry').hidden===false)
+   assert.equal(await p.evaluate(()=>document.querySelector('#preview').hasAttribute('data-decor-bubble')),false)
+   await p.close();console.log('PASS default fallback: '+fail)
+  }
+  const multi=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const options={uploads:0};await offline(multi,options)
+  await multi.addInitScript(()=>{window.WebSocket=class{static OPEN=1;readyState=1;send(){}close(){}};window.marked={parse:s=>s,use(){}};window.DOMPurify={sanitize:s=>s}})
+  await multi.goto('http://decor.test/raven/roundtable.html')
+  const buffer=fs.readFileSync(path.join(root,'raven/decor/crow/corner-ayan.png'))
+  await multi.locator('#image-input').setInputFiles([1,2,3].map(n=>({name:'image-'+n+'.png',mimeType:'image/png',buffer})))
+  await multi.waitForFunction(()=>staged.length===3 && staged.every(s=>s.status==='ok'))
+  assert.equal(options.uploads,3)
+  await multi.getByRole('button',{name:'移除',exact:true}).first().click()
+  await multi.locator('#send').click()
+  assert.equal(await multi.evaluate(()=>outbox[0].attachments.length),2)
+  assert.equal(await multi.evaluate(()=>staged.length),0)
+  await multi.close();console.log('PASS roundtable multi-select -> three uploads -> remove one -> send two')
+ } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

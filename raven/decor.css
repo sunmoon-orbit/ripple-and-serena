@@ -1,0 +1,28 @@
+/* Shared by the wardrobe preview and chat. Decorations never intercept gestures. */
+.raven-decor-scope .msg-wrap { min-width: 0; }
+.raven-decor-scope[data-decor-pendant] .decor-avatar { position: relative; display: inline-flex; flex: 0 0 var(--avatar-size,40px); width: var(--avatar-size,40px); height: var(--avatar-size,40px); }
+.raven-decor-scope[data-decor-pendant] .decor-avatar { margin: 12px 8px 8px; }
+.raven-decor-scope[data-decor-pendant] .decor-avatar .msg-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; margin: 0; }
+.raven-decor-scope[data-decor-pendant] .decor-avatar::after { content: ''; position: absolute; width: calc(var(--avatar-size,40px) * var(--pendant-scale)); height: calc(var(--avatar-size,40px) * var(--pendant-scale)); left: calc(var(--avatar-size,40px) * var(--pendant-left)); top: calc(var(--avatar-size,40px) * var(--pendant-top)); background: var(--pendant-image) center / contain no-repeat; pointer-events: none; }
+.raven-decor-scope[data-decor-bubble] .msg-wrap { padding: 23px 12px 17px; }
+.raven-decor-scope[data-decor-bubble] .msg.user:not(.sticker-msg),
+.raven-decor-scope[data-decor-bubble] .msg.assistant:not(.sticker-msg) { position: relative; isolation: isolate; min-width: 72px; min-height: 48px; max-width: calc(100% - var(--avatar-size,40px) - 12px); box-sizing: border-box; padding: 18px 22px; background: transparent; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: #433b43; overflow: visible; }
+.raven-decor-scope[data-decor-bubble][data-decor-pendant] .msg.user:not(.sticker-msg),
+.raven-decor-scope[data-decor-bubble][data-decor-pendant] .msg.assistant:not(.sticker-msg) { max-width: calc(100% - var(--avatar-size,40px) - 28px); }
+.raven-decor-scope[data-decor-bubble] .msg.assistant { --decor-frame: var(--decor-assistant-frame); --decor-slice: var(--decor-assistant-slice); }
+.raven-decor-scope[data-decor-bubble] .msg.user { --decor-frame: var(--decor-user-frame); --decor-slice: var(--decor-user-slice); }
+.raven-decor-scope[data-decor-bubble] .msg:not(.sticker-msg)::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 20px solid transparent; border-image-source: var(--decor-frame); border-image-slice: var(--decor-slice) fill; border-image-width: 20px; border-image-repeat: stretch; pointer-events: none; }
+.raven-decor-scope[data-decor-bubble] .msg a { color: #78526a; }
+.raven-decor-scope[data-decor-bubble] .msg .msg-meta { color: #756b72; }
+.raven-decor-scope[data-decor-bubble] .msg pre { max-width: 100%; overflow-x: auto; }
+.raven-decor-scope[data-decor-bubble] .msg pre code { color: inherit; }
+.raven-decor-scope[data-decor-bubble] .msg .msg-body { min-width: 0; overflow-wrap: anywhere; }
+.raven-decor-scope[data-decor-bubble] .msg .msg-body img { max-width: 100%; }
+.decor-corner { position: absolute; width: var(--corner-size); height: var(--corner-size); object-fit: contain; pointer-events: none; user-select: none; z-index: 1; }
+.decor-corner[data-corner='tl'] { top: -34px; left: -15px; }
+.decor-corner[data-corner='tr'] { top: -18px; right: -14px; }
+.decor-corner[data-corner='bl'] { bottom: -15px; left: -14px; }
+.decor-corner[data-corner='br'] { bottom: -22px; right: -18px; }
+.raven-decor-scope[data-decor-bubble='crow-simple'] .decor-corner { top: -30px; left: -6px; }
+.raven-decor-scope .msg.sticker-msg > .decor-corner { display: none; }
+@media (max-width: 380px) { .raven-decor-scope[data-decor-bubble] .msg-wrap { padding-left: 5px; padding-right: 5px; } }

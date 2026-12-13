@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "bubbles": [
+    {
+      "id": "crow-simple",
+      "name": "乌鸦 · 素雅",
+      "description": "一只小乌鸦，轻轻停在话边。",
+      "assistant": {
+        "frame": "decor/crow/bubble-ayan.png",
+        "slice": "50",
+        "corners": [
+          {
+            "src": "decor/crow/corner-ayan.png",
+            "position": "tl",
+            "size": 52
+          }
+        ]
+      },
+      "user": {
+        "frame": "decor/crow/bubble-aying.png",
+        "slice": "50",
+        "corners": []
+      }
+    },
+    {
+      "id": "crow-party",
+      "name": "乌鸦 · 多装饰",
+      "description": "星月、羽毛和蝴蝶结，陪每一句话。",
+      "assistant": {
+        "frame": "decor/crow/bubble-ayan-party.png",
+        "slice": "245 300 245 300",
+        "corners": [
+          {
+            "src": "decor/crow/crow-party.png",
+            "position": "tl",
+            "size": 72
+          },
+          {
+            "src": "decor/crow/bow-party.png",
+            "position": "tr",
+            "size": 38
+          },
+          {
+            "src": "decor/crow/bow-party.png",
+            "position": "bl",
+            "size": 30
+          },
+          {
+            "src": "decor/crow/moon-party.png",
+            "position": "br",
+            "size": 48
+          }
+        ]
+      },
+      "user": {
+        "frame": "decor/crow/bubble-aying-party.png",
+        "slice": "245 300 245 300",
+        "corners": [
+          {
+            "src": "decor/crow/cat-party.png",
+            "position": "tl",
+            "size": 72
+          },
+          {
+            "src": "decor/crow/bow-party.png",
+            "position": "tr",
+            "size": 38
+          },
+          {
+            "src": "decor/crow/bow-party.png",
+            "position": "bl",
+            "size": 30
+          },
+          {
+            "src": "decor/crow/moon-party.png",
+            "position": "br",
+            "size": 48
+          }
+        ]
+      }
+    }
+  ],
+  "pendants": [
+    {
+      "id": "crow-moon",
+      "name": "乌鸦 · 星月",
+      "description": "把头像放进羽毛与月亮之间。",
+      "image": "decor/crow/pendant.png",
+      "scale": 1.6,
+      "left": -0.31,
+      "top": -0.42
+    }
+  ]
+}
