@@ -381,6 +381,52 @@ function drawFish(f, t, dt, B, par) {
   ctx.fill(); ctx.restore()
 }
 
+// 卷起的信纸画在玻璃反光下面，卷口朝左。
+function drawLetter(L, R, k) {
+  ctx.save()
+  ctx.translate(-.13*L,.11*R)
+  ctx.rotate(.052)
+  ctx.scale(R,R)
+  ctx.globalAlpha = .56 + .39*k
+  const paper = ctx.createLinearGradient(0,-.43,0,.43)
+  paper.addColorStop(0,'#a58b64')
+  paper.addColorStop(.24,'#ffe9b8')
+  paper.addColorStop(.65,'#c3a47c')
+  paper.addColorStop(1,'#514638')
+  ctx.fillStyle = paper
+  ctx.fillRect(-1.26,-.43,2.52,.86)
+  ctx.beginPath()
+  ctx.ellipse(-1.26,0,.15,.43,0,0,Math.PI*2)
+  ctx.fillStyle = '#574438'
+  ctx.fill()
+  ctx.strokeStyle = '#edd7aa'
+  ctx.lineWidth = .065
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-1.13,.15)
+  ctx.lineTo(1.26,.08)
+  ctx.strokeStyle = '#765740'
+  ctx.lineWidth = .035
+  ctx.stroke()
+  ctx.strokeStyle = '#962f32'
+  ctx.lineWidth = .092
+  ctx.beginPath()
+  ctx.moveTo(-.09,-.43)
+  ctx.quadraticCurveTo(.03,0,-.09,.43)
+  ctx.moveTo(.05,-.43)
+  ctx.quadraticCurveTo(.17,0,.05,.43)
+  ctx.stroke()
+  ctx.lineWidth = .056
+  for (const dir of [-1,1]) {
+    ctx.beginPath()
+    ctx.moveTo(0,-.08)
+    ctx.bezierCurveTo(.48*dir,-.63,.58*dir,.02,0,-.08)
+    ctx.lineTo(.3*dir,.3)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 // 瓶子：躺在沙上；进了光才亮，背光一侧拖影子
 function drawBottle(t, B, sun, par) {
   const bx = BX + par * 0.012
@@ -403,10 +449,9 @@ function drawBottle(t, B, sun, par) {
   body.bezierCurveTo(L * 0.33, R * 0.42, L * 0.30, R, L * 0.20, R); body.lineTo(-L / 2, R)
   body.ellipse(-L / 2, 0, R * 0.32, R, 0, Math.PI / 2, Math.PI * 1.5); body.closePath()
   const k = lit
-  // 第四版：玻璃靠边上的反光认出来，不靠填色（1020 她：「还是没有玻璃的感觉」「里面不知道是小纸条还是什么」）
-  // 本体只比水暗一点点、透出后面；纸条去掉
   ctx.fillStyle = `${lc(2, 10, 22, (0.30 + k * 0.05).toFixed(3))}`; ctx.fill(body)
   ctx.save(); ctx.clip(body)
+  drawLetter(L, R, k)
   // 玻璃两边厚处一道暗、一道亮的折射边（顺着瓶身）
   for (const [yy, c] of [[-R * 0.80, `${lc(150, 200, 255, (0.10 + k * 0.35).toFixed(3))}`], [R * 0.78, `${lc(120, 170, 230, (0.06 + k * 0.22).toFixed(3))}`]]) {
     ctx.strokeStyle = c; ctx.lineWidth = R * 0.12
@@ -445,7 +490,7 @@ function drawBottle(t, B, sun, par) {
     ctx.globalCompositeOperation = 'lighter'
     ctx.save(); ctx.clip(body)
     const ig = ctx.createRadialGradient(hx * 0.6, -R * 0.1, 0, hx * 0.6, -R * 0.1, L * 0.45)
-    ig.addColorStop(0, `${lc(120, 180, 255, (k * 0.45).toFixed(3))}`); ig.addColorStop(1, 'rgba(120,180,255,0)')
+    ig.addColorStop(0, `${lc(120, 180, 255, (k * 0.23).toFixed(3))}`); ig.addColorStop(1, 'rgba(120,180,255,0)')
     ctx.fillStyle = ig; ctx.fillRect(-L, -R * 2, L * 2, R * 4)
     ctx.restore()
     // 高光（1021 第六版：十字星像贴上去的特效，她说闪光「有点问题」）：改成顺着瓶身弧面的一道细长亮痕＋瓶肩一小点，
@@ -463,6 +508,22 @@ function drawBottle(t, B, sun, par) {
     gg.addColorStop(0, `${lc(255, 255, 255, (k * 0.7 * tw).toFixed(3))}`); gg.addColorStop(1, 'rgba(220,235,255,0)')
     ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill()
     ctx.globalCompositeOperation = 'source-over'
+  }
+  // 小沙脊盖住玻璃下缘，颗粒固定在沙里，避免逐帧闪烁
+  const ridge = ctx.createLinearGradient(0,.48*R,0,1.22*R)
+  ridge.addColorStop(0,lc(21+42*k,29+54*k,46+78*k,.98))
+  ridge.addColorStop(.64,lc(13+23*k,19+32*k,32+46*k,.95))
+  ridge.addColorStop(1,'rgba(9,15,25,0)')
+  ctx.fillStyle = ridge
+  ctx.beginPath()
+  ctx.moveTo(-.66*L,1.22*R)
+  ctx.quadraticCurveTo(-.55*L,.24*R,-.25*L,.68*R)
+  ctx.quadraticCurveTo(.04*L,.8*R,.29*L,1.22*R)
+  ctx.fill()
+  ctx.fillStyle = lc(188,210,243,.17+.32*k)
+  for (let i=0; i<38; i++) {
+    const sx = -.51 + i*.017
+    ctx.fillRect(sx*L,(.88+.48*sx+.13*Math.sin(i*42))*R,.045*R,.033*R)
   }
   ctx.restore()
 }
@@ -554,35 +615,87 @@ function drawSchool(dt, B) {
   }
 }
 
-// 小螃蟹：昨天彩蛋里那只 Clawd（橘色方块身子、两只小眼、四对腿、两只钳子）。
-// 隔一阵从一边横着走过沙地；走到瓶子跟前停下来拿钳子戳两下再走。进光就亮，平时被深水压成暗橘。
-const crab = { x: -0.1, dir: 1, wait: 4, poke: 0, poked: false, step: 0 }
-function stepCrab(dt) {
-  const c = crab
-  if (c.wait > 0) { c.wait -= dt; return }
-  if (c.poke > 0) { c.poke -= dt; return }
-  c.x += 0.028 * c.dir * dt; c.step += dt
-  if (!c.poked && Math.abs(c.x - (BX - 0.13 * c.dir)) < 0.01) { c.poke = 2.4; c.poked = true }
-  if (c.x > 1.1 || c.x < -0.1) Object.assign(c, { dir: -c.dir, wait: 18 + Math.random() * 20, poked: false })
-}
-function drawCrab(t, B) {
-  const c = crab; if (c.wait > 0) return
-  const s = Math.max(2, Math.round(Math.min(W, H) * 0.0085))   // 一个像素块多大
-  const lit = Math.min(1, lightAt(c.x, FLOOR(c.x) + 0.01, B, AS) * 1.8)
-  const mix = (a, b) => Math.round(a + (b - a) * (0.35 + lit * 0.65))
-  const O = `rgb(${mix(60, 217)},${mix(30, 119)},${mix(28, 87)})`, E = 'rgb(20,12,10)'
-  const leg = Math.floor(c.step * 6) % 2, pk = c.poke > 0 ? Math.floor(c.poke * 5) % 2 : 0
-  // 9×6 的小像素：身子 7 宽 3 高，两边钳子，下面腿
-  const px = Math.round(X(c.x) - 4.5 * s), py = Math.round(Y(FLOOR(c.x) - 0.035) - 6 * s)   // 走在瓶子前面一点（离你更近），不压在瓶子上
-  const dot = (gx, gy, col) => { ctx.fillStyle = col; ctx.fillRect(px + gx * s, py + gy * s, s, s) }
-  for (let gx = 1; gx <= 7; gx++) for (let gy = 1; gy <= 3; gy++) dot(gx, gy, O)
-  dot(3, 1, E); dot(5, 1, E)                                   // 眼睛
-  const cl = c.dir > 0 ? 8 : 0, cr = c.dir > 0 ? 0 : 8           // 朝走的方向那只钳子戳瓶子
-  dot(cl, 2 - pk, O); dot(cl, 1 - pk, O); dot(cr, 2, O)
-  // 腿贴着身子长（1021 她：「腿好像是断的」——原来抬起的那条只画在第 5 行，跟身子隔了一格）：都从第 4 行起，踩地的那几条再往下多一格
-  for (const gx of [2, 4, 5, 7]) { dot(gx, 4, O); if ((gx + leg) % 2) dot(gx, 5, O) }
-  // 沙上一小块影子
-  ctx.fillStyle = 'rgba(0,0,8,.35)'; ctx.fillRect(px + s, py + 6 * s, 7 * s, Math.max(1, s * 0.5))
+// 水母每次收伞向上蹬一下，舒展时顺流滑行。用动画时间避免切回页面时跳位。
+let jellyTime = 0
+function drawJelly(dt, B, par) {
+  jellyTime += dt * (.78 + .22 * P.swim)
+  const t = jellyTime, phase = t * 2.1
+  const u = ((t + 7) % 44) / 44
+  const pulse = .5 + .5 * Math.sin(phase)
+  const r = Math.min(W, H, 580) * .058
+  const x = .31 + .105*Math.sin(t*.19) + .038*Math.sin(t*.41) + par*.018
+  const y = .21 + .67*u - .007*Math.cos(phase)
+  const light = Math.min(1, lightAt(x, y, B, AS)*1.6)
+  const night = P.worm
+  const fade = sstep(0,.09,u) * (1-sstep(.72,1,u)) * sstep(.13,.22,y-3*r/H)
+  if (fade < .01) return
+  ctx.save()
+  ctx.translate(X(x),Y(y))
+  ctx.rotate(.18*Math.cos(t*.19) + .09*Math.cos(t*.41))
+  ctx.scale(r,r)
+  ctx.globalAlpha = fade * (.51 + .32*night + .17*light)
+  ctx.globalCompositeOperation = 'lighter'
+  const halo = ctx.createRadialGradient(0,-.24,0,0,-.24,2.25)
+  halo.addColorStop(0, `rgba(98,136,255,${.15+.29*night+.08*pulse})`)
+  halo.addColorStop(1,'rgba(64,91,246,0)')
+  ctx.fillStyle = halo
+  ctx.fillRect(-2.3,-2.5,4.6,4.6)
+
+  const w = 1-.19*pulse, h = .74+.21*pulse
+  // 触须越靠末端，越晚响应伞的收缩与水流的转向
+  const silk = ctx.createLinearGradient(0,0,0,3.8)
+  silk.addColorStop(0,'rgba(190,218,255,.7)')
+  silk.addColorStop(.55,'rgba(160,154,255,.39)')
+  silk.addColorStop(1,'rgba(133,187,255,0)')
+  ctx.strokeStyle = silk
+  ctx.lineCap = 'round'
+  for (let i=-5; i<=5; i++) {
+    const root = i*.16*w
+    const length = 3.5 - Math.abs(i)*.31 + .38*Math.sin(i*4)
+    ctx.lineWidth = (Math.abs(i)===1 ? .105 : .032)
+    ctx.beginPath()
+    ctx.moveTo(root,0)
+    for (let j=1; j<=24; j++) {
+      const v = j/24, d = v*length
+      const wave = .14*Math.sin(phase-d*3+i) + .32*Math.sin(t*.85-d*1.2)
+      ctx.lineTo(root*(1-.32*v)+v*wave, d*(1+.06*Math.cos(phase-d)))
+    }
+    ctx.stroke()
+  }
+  // 透明钟罩、放射纹与波浪裙边
+  ctx.scale(w,h)
+  const bell = new Path2D()
+  bell.moveTo(-1,0)
+  bell.bezierCurveTo(-1,-1.34,1,-1.34,1,0)
+  for (let i=0; i<8; i++) {
+    const a = 1-i*.25
+    bell.quadraticCurveTo(a-.125,.22+.05*Math.cos(phase+i),a-.25,0)
+  }
+  const glass = ctx.createLinearGradient(0,-1,0,.13)
+  glass.addColorStop(0,'rgba(200,242,255,.67)')
+  glass.addColorStop(.45,'rgba(120,194,255,.16)')
+  glass.addColorStop(.82,'rgba(162,137,255,.29)')
+  glass.addColorStop(1,'rgba(239,189,255,.56)')
+  ctx.fillStyle = glass
+  ctx.fill(bell)
+  ctx.strokeStyle = `rgba(178,229,255,${.5+.36*light})`
+  ctx.lineWidth = .044
+  ctx.stroke(bell)
+  ctx.lineWidth = .024
+  ctx.strokeStyle = 'rgba(205,228,255,.43)'
+  for (let i=-3; i<=3; i++) {
+    ctx.beginPath()
+    ctx.moveTo(0,-.98)
+    ctx.quadraticCurveTo(i*.28,-.77,i*.25,0)
+    ctx.stroke()
+  }
+  ctx.fillStyle = 'rgba(223,234,255,.62)'
+  for (let i=0; i<4; i++) {
+    ctx.beginPath()
+    ctx.ellipse((i-1.5)*.21,-.32+.05*Math.cos(i*2),.082,.14,(i-1.5)*.34,0,Math.PI*2)
+    ctx.fill()
+  }
+  ctx.restore()
 }
 
 // 沙上的小东西：贝壳、石子、海星。y 越低越近、越大；光网扫过时贝壳闪一下
@@ -708,11 +821,13 @@ function drawSparks(t, dt, B) {
 
 // 气泡：偶尔从水草根和瓶口冒
 const bubbles = []
-function stepBubbles(dt) {
+function stepBubbles(dt, par) {
   if (Math.random() < dt * 0.4) {
     const r = Math.random()
-    const src = r < 0.4 ? weeds[3 + Math.floor(Math.random() * 3)].x : r < 0.6 ? BX + 0.09 : 0.3 + Math.random() * 0.5   // 后面那段：从沙里冒
-    bubbles.push({ x: src, y: FLOOR(src) + 0.02, r: 1.5 + Math.random() * 3, ph: Math.random() * 6 })
+    const fromBottle = r >= .4 && r < .6
+    const L = Math.min(W,H)*.19
+    const src = r < 0.4 ? weeds[3 + Math.floor(Math.random() * 3)].x : fromBottle ? BX + par*.012 + .52*L/W : 0.3 + Math.random() * 0.5   // 后面那段：从沙里冒
+    bubbles.push({ x: src, y: fromBottle ? FLOOR(BX) + (2 + .14*L)/H : FLOOR(src) + 0.02, r: 1.5 + Math.random() * 3, ph: Math.random() * 6 })
   }
   for (const b of bubbles) { b.y += dt * (0.03 + b.r * 0.006); b.ph += dt * 3 }
   while (bubbles.length && bubbles[0].y > 0.97) bubbles.shift()
@@ -806,9 +921,9 @@ function frame(now) {
   drawSilt(t, dt, B)
   drawStuff(t, B)
   drawBottle(t, B, sunL, par)
-  stepCrab(dt); drawCrab(t, B)
+  drawJelly(dt, B, par)
   stepNearFish(dt, t); drawNearFish(t, B)
-  stepBubbles(dt); drawBubbles(B)
+  stepBubbles(dt, par); drawBubbles(B)
   for (const w of weeds) if (w.depth < 1) drawWeed(w, t, par)         // 近处
   drawRock(par, B)
   // 数字：被光柱扫到时亮
