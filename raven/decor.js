@@ -2,10 +2,65 @@
   'use strict'
   const base = new URL('.', document.currentScript.src)
   const keys = { bubble: 'raven-decor-bubble', pendant: 'raven-decor-pendant' }
+  const localURLs = new Set()
+  let dbPromise
+  function database() {
+    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('raven-decor-images', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('images', { keyPath: 'id' })
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(new Error('无法打开本地图片库'))
+      request.onblocked = () => reject(new Error('请关闭其他装扮页后重试'))
+    }).catch(e => { dbPromise = null; throw e })
+    return dbPromise
+  }
+  async function localStore(mode, action) {
+    const db = await database()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('images', mode), request = action(tx.objectStore('images'))
+      tx.oncomplete = () => resolve(request.result)
+      tx.onerror = tx.onabort = () => reject(new Error('本地保存失败，可能空间不足'))
+    })
+  }
+  const urls = new Map()
+  async function localItems() {
+    const rows = await localStore('readonly', store => store.getAll())
+    return rows.map(row => {
+      if (!urls.has(row.id)) { const url = URL.createObjectURL(row.blob); urls.set(row.id, url); localURLs.add(url) }
+      return { ...row, image: urls.get(row.id) }
+    })
+  }
+  async function upload(file, type) {
+    if (!file || !['bubble','corner','pendant'].includes(type)) throw new Error('请选择图片类型')
+    if (!['image/png','image/webp'].includes(file.type) || !/\.(png|webp)$/i.test(file.name)) throw new Error('只支持 PNG / WebP 图片')
+    if (!file.size || file.size > 2 * 1024 * 1024) throw new Error('单张图片不能超过 2MB')
+    const bytes = new Uint8Array(await file.slice(0,12).arrayBuffer())
+    const png = [137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v)
+    const webp = String.fromCharCode(...bytes.slice(0,4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8,12)) === 'WEBP'
+    if (!(file.type === 'image/png' ? png : webp)) throw new Error('图片格式与文件内容不符')
+    const url = URL.createObjectURL(file)
+    let width, height
+    try {
+      const img = new Image(); img.src = url; await img.decode()
+      width = img.naturalWidth; height = img.naturalHeight
+      if (width > 4096 || height > 4096) throw new Error('图片边长请控制在 4096 像素以内')
+    } finally { URL.revokeObjectURL(url) }
+    const row = { id: 'local-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join(''), name: file.name.slice(0,80), type, width, height, blob: file }
+    await localStore('readwrite', store => store.put(row))
+    return row.id
+  }
+  async function removeLocal(id) {
+    await localStore('readwrite', store => store.delete(id))
+    for (const [kind,key] of Object.entries(keys)) if (localStorage.getItem(key) === id) save(kind, '')
+    // Other tabs refresh on focus; this signal also updates an open chat immediately.
+    localStorage.setItem('raven-decor-library', String(Date.now()))
+    window.dispatchEvent(new Event('raven-decor-change'))
+  }
   let catalogPromise
   const imageCache = new Map()
   const states = new WeakMap()
   function asset(path) {
+    if (localURLs.has(path)) return path
     const url = new URL(path, base)
     if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname + 'decor/')) throw new Error('invalid decor asset')
     return url.href
@@ -18,7 +73,21 @@
       if (!Array.isArray(data.bubbles) || !Array.isArray(data.pendants)) throw new Error('invalid decor catalog')
       return data
     }).catch(e => { catalogPromise = null; throw e })
-    return catalogPromise
+    return catalogPromise.then(async data => {
+      const merged = { bubbles: [...data.bubbles], pendants: [...data.pendants] }
+      let rows = []; try { rows = await localItems() } catch {} // Builtins remain usable without IndexedDB.
+      for (const row of rows) {
+        const common = { id: row.id, name: row.name, local: true, description: row.type === 'corner' ? '自定义角饰 · 搭配素雅底框' : '本机自定义图片' }
+        if (row.type === 'pendant') merged.pendants.push({ ...common, image: row.image, scale: 1.5, left: -.25, top: -.25 })
+        else {
+          const frame = row.type === 'bubble'
+          const side = role => ({ frame: frame ? row.image : data.bubbles[0][role].frame, slice: frame ? String(Math.round(Math.min(row.width,row.height)*.22)) : data.bubbles[0][role].slice,
+            corners: frame ? [] : [{ src: row.image, position: 'tl', size: 48 }] })
+          merged.bubbles.push({ ...common, image: row.image, assistant: side('assistant'), user: side('user') })
+        }
+      }
+      return merged
+    })
   }
   function loadImage(path) {
     const url = asset(path)
@@ -93,7 +162,7 @@
     if (id) localStorage.setItem(keys[kind], id); else localStorage.removeItem(keys[kind])
     window.dispatchEvent(new Event('raven-decor-change'))
   }
-  window.RavenDecor = { catalog, selection, apply, save, refresh }
+  window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal }
   const chat = document.getElementById('chat-messages')
   if (chat) {
     const reload = () => apply(chat)
@@ -109,7 +178,7 @@
         } else if (node.matches('.msg')) decorateMessage(node, bubble)
       }
     }).observe(chat, { childList: true, subtree: true })
-    window.addEventListener('storage', e => { if (!e.key || Object.values(keys).includes(e.key)) reload() })
+    window.addEventListener('storage', e => { if (!e.key || (Object.values(keys).includes(e.key) || e.key === 'raven-decor-library')) reload() })
     window.addEventListener('raven-decor-change', reload)
     window.addEventListener('pageshow', reload)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reload() })

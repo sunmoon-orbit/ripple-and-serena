@@ -19,10 +19,10 @@
 .raven-decor-scope[data-decor-bubble] .msg .msg-body { min-width: 0; overflow-wrap: anywhere; }
 .raven-decor-scope[data-decor-bubble] .msg .msg-body img { max-width: 100%; }
 .decor-corner { position: absolute; width: var(--corner-size); height: var(--corner-size); object-fit: contain; pointer-events: none; user-select: none; z-index: 1; }
-.decor-corner[data-corner='tl'] { top: -34px; left: -15px; }
-.decor-corner[data-corner='tr'] { top: -18px; right: -14px; }
-.decor-corner[data-corner='bl'] { bottom: -15px; left: -14px; }
-.decor-corner[data-corner='br'] { bottom: -22px; right: -18px; }
-.raven-decor-scope[data-decor-bubble='crow-simple'] .decor-corner { top: -30px; left: -6px; }
+.decor-corner[data-corner='tl'] { top: -22px; left: -6px; }
+.decor-corner[data-corner='tr'] { top: -8px; right: -4px; }
+.decor-corner[data-corner='bl'] { bottom: -5px; left: -4px; }
+.decor-corner[data-corner='br'] { bottom: -10px; right: -6px; }
+.raven-decor-scope[data-decor-bubble='crow-simple'] .decor-corner { top: -22px; left: -2px; }
 .raven-decor-scope .msg.sticker-msg > .decor-corner { display: none; }
 @media (max-width: 380px) { .raven-decor-scope[data-decor-bubble] .msg-wrap { padding-left: 5px; padding-right: 5px; } }

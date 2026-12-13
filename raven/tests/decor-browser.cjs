@@ -45,6 +45,32 @@ async function offline(page, options = {}) {
    assert.deepEqual(errors,[]); await page.close()
    console.log('PASS wardrobe select/preview/save/reload/cancel/layout ' + viewport.width)
   }
+  const local=await browser.newPage({viewport:{width:360,height:800}}); await offline(local)
+  const posts=[];local.on('request',r=>{if(r.method()!=='GET')posts.push(r.url())})
+  await local.goto('http://decor.test/raven/decor.html')
+  const localBuffer=fs.readFileSync(path.join(root,'raven/decor/crow/pendant.png'))
+  for(const type of ['bubble','corner','pendant']) {
+   await local.locator('#upload-type').selectOption(type)
+   await local.locator('#upload').setInputFiles({name:type+'.png',mimeType:'image/png',buffer:localBuffer})
+   await local.waitForFunction(()=>document.querySelector('#upload-status').textContent.startsWith('已保存'))
+   await local.locator('#use').click()
+   const key=type==='pendant'?'pendant':'bubble'
+   assert.match(await local.evaluate(k=>localStorage.getItem('raven-decor-'+k),key),/^local-/)
+   await local.reload()
+   await local.waitForFunction(k=>document.querySelector('#preview').dataset[k==='pendant'?'decorPendant':'decorBubble']?.startsWith('local-'),key)
+   assert.equal(await local.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+   if(type==='pendant') await local.locator('#tab-pendant').click()
+   local.once('dialog',d=>d.accept())
+   await local.locator('#delete-local').click()
+   await local.waitForFunction(k=>!document.querySelector('#preview').dataset[k==='pendant'?'decorPendant':'decorBubble'],key)
+   assert.equal(await local.evaluate(k=>localStorage.getItem('raven-decor-'+k),key),null)
+  }
+  await local.locator('#upload').setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('not a png')})
+  await local.waitForFunction(()=>document.querySelector('#upload-status').textContent.includes('不符'))
+  await local.locator('#upload').setInputFiles({name:'large.png',mimeType:'image/png',buffer:Buffer.alloc(2*1024*1024+1)})
+  await local.waitForFunction(()=>document.querySelector('#upload-status').textContent.includes('2MB'))
+  assert.deepEqual(posts,[])
+  await local.close();console.log('PASS local frame/corner/pendant upload, persistence, active deletion, validation, no network writes')
   const index=fs.readFileSync(path.join(root,'raven/index.html'),'utf8')
   const style=[...index.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n')
   const chat='<!doctype html><meta name="viewport" content="width=device-width"><style>'+style+'</style><link rel="stylesheet" href="/raven/decor.css"><div id="chat-messages" style="height:600px;flex:none"></div><script src="/raven/decor.js"></script>'

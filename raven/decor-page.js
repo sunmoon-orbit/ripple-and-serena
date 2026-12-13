@@ -13,6 +13,7 @@
  }
  function options() {
   $('choices').replaceChildren()
+  $('delete-local').hidden = !chosen[kind]?.startsWith('local-')
   const list = kind === 'bubble' ? data.bubbles : data.pendants
   for (const item of [{id:'',name:'默认',description:'回到原本的模样。'}, ...list]) {
    const b = document.createElement('button'); b.className = 'choice'; b.type = 'button'
@@ -57,7 +58,24 @@
    options(); await preview()
   } catch { $('status').textContent = '装扮盒暂时没打开，请重试。'; $('retry').hidden = false }
  }
+ $('upload').onchange = async () => {
+  const file = $('upload').files[0]; if (!file) return
+  $('upload').disabled = true; $('upload-status').textContent = '正在保存到本机…'
+  try {
+   const type = $('upload-type').value, id = await RavenDecor.upload(file, type)
+   data = await RavenDecor.catalog(); tab(type === 'pendant' ? 'pendant' : 'bubble')
+   chosen[kind] = id; options(); await preview()
+   $('upload-status').textContent = '已保存到本机，预览后点「使用」。角饰请用透明背景；挂件中心也必须透明，否则会遮住头像。'
+  } catch (e) { $('upload-status').textContent = e.message || '上传失败，请换一张图片重试。' }
+  finally { $('upload').disabled = false; $('upload').value = '' }
+ }
+ $('delete-local').onclick = async () => {
+  const id = chosen[kind]; if (!id?.startsWith('local-')) return
+  if (!confirm('删除这张本机图片？正在使用它的装扮会恢复默认。')) return
+  try { await RavenDecor.removeLocal(id); chosen = saved(); data = await RavenDecor.catalog(); options(); await preview() }
+  catch { $('status').textContent = '删除未完成，请检查本地存储权限后重试。' }
+ }
  $('retry').onclick = init
- window.addEventListener('storage', e => { if (data && (!e.key || e.key.startsWith('raven-decor-'))) tab(kind) })
+ window.addEventListener('storage', e => { if (data && (!e.key || e.key.startsWith('raven-decor-'))) init().then(() => tab(kind)) })
  init()
 })()
