@@ -1,11 +1,17 @@
 (() => {
  'use strict'
  const $ = id => document.getElementById(id)
- let data, kind = 'bubble', chosen = RavenDecor.selection(), previewReady = false, revision = 0, long = false
- const saved = () => RavenDecor.selection()
+ let scope = new URLSearchParams(location.search).get('scope') === 'roundtable' ? 'roundtable' : 'chat', person = 'lianyan', uploadType = 'bubble'
+ let data, kind = 'bubble', chosen = RavenDecor.selection(scope, person), previewReady = false, revision = 0, long = false
+ const saved = () => RavenDecor.selection(scope, person)
  async function preview() {
   const n = ++revision; $('use').disabled = true; previewReady = false
-  const ok = await RavenDecor.apply($('preview'), chosen)
+  const results = await Promise.all([...$('preview').querySelectorAll('.msg-wrap')].map(wrap => {
+   wrap.hidden = scope === 'chat' && wrap.dataset.person === 'yao'
+   wrap.dataset.selected = String(wrap.dataset.person === person)
+   return RavenDecor.apply(wrap, wrap.dataset.person === person ? chosen : RavenDecor.selection(scope,wrap.dataset.person))
+  }))
+  const ok = results.every(Boolean)
   if (n !== revision) return
   previewReady = ok; $('use').disabled = !ok; $('clear').disabled = false
   $('status').textContent = ok ? (chosen[kind] === saved()[kind] ? '当前使用的装扮。' : '正在预览，尚未使用。') : '素材没加载好，暂时显示默认样式。请点重试。'
@@ -32,15 +38,31 @@
   $('wardrobe').setAttribute('aria-labelledby', 'tab-'+kind)
   chosen = saved(); options(); preview()
  }
+ const wraps = $('preview').querySelectorAll('.msg-wrap')
+ wraps[0].dataset.person = 'lianyan'; wraps[1].dataset.person = 'aying'
+ const yao = wraps[0].cloneNode(true); yao.dataset.person = 'yao'
+ yao.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
+ yao.querySelector('.msg-body p').textContent = '我的装扮可以单独选择。'; yao.querySelector('img').alt = '林曜的头像'
+ $('preview').append(yao)
+ function target() {
+  document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.scope === scope)))
+  document.querySelectorAll('#person-picker button').forEach(b => { b.hidden = scope === 'chat' && b.dataset.person === 'yao'; b.setAttribute('aria-pressed',String(b.dataset.person === person)) })
+  $('editing-note').textContent = '正在为' + (scope === 'chat' ? '归巢' : '圆桌') + '里的' + ({aying:'阿颖',lianyan:'涟言',yao:'林曜'}[person]) + '设置，仅影响这个人。'
+  chosen = saved(); if(data) { options(); preview() }
+ }
+ document.querySelectorAll('[data-scope]').forEach(b => b.onclick = () => {scope=b.dataset.scope;if(scope==='chat' && person==='yao') person='lianyan';target()})
+ document.querySelectorAll('#person-picker button').forEach(b => b.onclick = () => {person=b.dataset.person;target()})
+ document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {uploadType=b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
+ target()
  $('tab-bubble').onclick = () => data && tab('bubble')
  $('tab-pendant').onclick = () => data && tab('pendant')
  $('use').onclick = () => {
   if (!previewReady) return
-  try { RavenDecor.save(kind, chosen[kind]); $('status').textContent = '已使用，回到聊天就能看到。' }
+  try { RavenDecor.save(kind, chosen[kind], scope, person); $('status').textContent = '已使用，回到聊天就能看到。' }
   catch { $('status').textContent = '保存失败，浏览器可能不允许本地存储。' }
  }
  $('clear').onclick = () => {
-  try { RavenDecor.save(kind, ''); chosen[kind] = ''; options(); preview() }
+  try { RavenDecor.save(kind, '', scope, person); chosen[kind] = ''; options(); preview() }
   catch { $('status').textContent = '没有取消成功，请检查浏览器存储权限。' }
  }
  $('sample').onclick = () => {
@@ -62,7 +84,7 @@
   const file = $('upload').files[0]; if (!file) return
   $('upload').disabled = true; $('upload-status').textContent = '正在保存到本机…'
   try {
-   const type = $('upload-type').value, id = await RavenDecor.upload(file, type)
+   const type = uploadType, id = await RavenDecor.upload(file, type)
    data = await RavenDecor.catalog(); tab(type === 'pendant' ? 'pendant' : 'bubble')
    chosen[kind] = id; options(); await preview()
    $('upload-status').textContent = '已保存到本机，预览后点「使用」。角饰请用透明背景；挂件中心也必须透明，否则会遮住头像。'

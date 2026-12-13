@@ -26,3 +26,15 @@
 .raven-decor-scope[data-decor-bubble='crow-simple'] .decor-corner { top: -22px; left: -2px; }
 .raven-decor-scope .msg.sticker-msg > .decor-corner { display: none; }
 @media (max-width: 380px) { .raven-decor-scope[data-decor-bubble] .msg-wrap { padding-left: 5px; padding-right: 5px; } }
+/* Each message wrapper now owns its person's settings. */
+.msg-wrap.raven-decor-scope[data-decor-bubble]{padding:23px 12px 17px}
+#list .raven-decor-scope{--avatar-size:30px}
+#list .raven-decor-scope[data-decor-bubble]{padding:18px 4px 12px}
+#list .raven-decor-scope[data-decor-pendant] .who{overflow:visible;margin:8px;border-radius:50%}
+#list .who img{border-radius:50%}
+#list .raven-decor-scope[data-decor-bubble] .decor-message{position:relative;isolation:isolate;background:transparent;border:0;border-radius:0;padding:18px 22px;color:#433b43;overflow:visible;min-width:64px;box-sizing:border-box;--decor-frame:var(--decor-assistant-frame);--decor-slice:var(--decor-assistant-slice)}
+#list .raven-decor-scope[data-from=aying] .decor-message{--decor-frame:var(--decor-user-frame);--decor-slice:var(--decor-user-slice)}
+#list .raven-decor-scope[data-decor-bubble] .decor-message::before{content:'';position:absolute;inset:0;z-index:-1;border:20px solid transparent;border-image:var(--decor-frame) var(--decor-slice) fill / 20px stretch;pointer-events:none}
+#list .decor-message a{color:#78526a}
+#list .raven-decor-scope[data-decor-bubble] .decor-message{margin-top:16px}
+

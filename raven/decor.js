@@ -52,6 +52,10 @@
   async function removeLocal(id) {
     await localStore('readwrite', store => store.delete(id))
     for (const [kind,key] of Object.entries(keys)) if (localStorage.getItem(key) === id) save(kind, '')
+    for (const scope of ['chat','roundtable']) for (const person of ['aying','lianyan','yao']) for (const kind of Object.keys(keys)) {
+      const key = profileKey(scope,person,kind)
+      if (localStorage.getItem(key) === id) localStorage.setItem(key, '')
+    }
     // Other tabs refresh on focus; this signal also updates an open chat immediately.
     localStorage.setItem('raven-decor-library', String(Date.now()))
     window.dispatchEvent(new Event('raven-decor-change'))
@@ -100,7 +104,16 @@
     }).catch(e => { imageCache.delete(url); throw e }))
     return imageCache.get(url)
   }
-  function selection() {
+  function profileKey(scope, person, kind) {
+    if (!['chat','roundtable'].includes(scope) || !['aying','lianyan','yao'].includes(person) || !keys[kind]) throw new Error('invalid profile')
+    return 'raven-decor-person-' + scope + '-' + person + '-' + kind
+  }
+  function selection(scope, person) {
+    if (scope && person) {
+      const result = {}
+      try { for (const kind of Object.keys(keys)) result[kind] = localStorage.getItem(profileKey(scope,person,kind)) ?? (scope === 'chat' ? localStorage.getItem(keys[kind]) || '' : '') } catch {}
+      return result
+    }
     try { return { bubble: localStorage.getItem(keys.bubble) || '', pendant: localStorage.getItem(keys.pendant) || '' } }
     catch { return { bubble: '', pendant: '' } }
   }
@@ -109,13 +122,13 @@
     root.querySelectorAll('.decor-corner').forEach(el => el.remove())
   }
   function decorateMessage(msg, bubble) {
-    if (!msg.matches('.msg.user, .msg.assistant')) return
+    if (!msg.matches('.msg.user, .msg.assistant, .decor-message')) return
     if (!bubble || msg.classList.contains('sticker-msg')) {
       msg.querySelectorAll(':scope > .decor-corner').forEach(el => el.remove()); delete msg.dataset.decorApplied; return
     }
     if (msg.dataset.decorApplied === bubble.id && msg.querySelector(':scope > .decor-corner')) return
     msg.querySelectorAll(':scope > .decor-corner').forEach(el => el.remove())
-    const side = msg.classList.contains('user') ? bubble.user : bubble.assistant
+    const side = (msg.classList.contains('user') || msg.closest('[data-from]')?.dataset.from === 'aying') ? bubble.user : bubble.assistant
     for (const corner of side.corners || []) {
       const img = document.createElement('img'); img.className = 'decor-corner'; img.alt = ''; img.setAttribute('aria-hidden', 'true')
       img.dataset.corner = corner.position; img.style.setProperty('--corner-size', corner.size + 'px'); img.src = asset(corner.src)
@@ -126,7 +139,7 @@
   function refresh(root) {
     const bubble = states.get(root)?.bubble
     root.querySelectorAll('.msg-wrap > label, .decor-avatar').forEach(el => el.classList.add('decor-avatar'))
-    root.querySelectorAll('.msg.user, .msg.assistant').forEach(el => decorateMessage(el, bubble))
+    root.querySelectorAll('.msg.user, .msg.assistant, .decor-message').forEach(el => decorateMessage(el, bubble))
   }
   async function apply(root, chosen = selection()) {
     root.classList.add('raven-decor-scope')
@@ -156,29 +169,35 @@
       return (!chosen.bubble || !!root.dataset.decorBubble) && (!chosen.pendant || !!root.dataset.decorPendant)
     } catch { if (states.get(root) === state) { reset(root); refresh(root) }; return false }
   }
-  function save(kind, id) {
+  function save(kind, id, scope, person) {
+    if (scope && person) { localStorage.setItem(profileKey(scope,person,kind), id || ''); window.dispatchEvent(new Event('raven-decor-change')); return }
     // Fail visibly on storage errors; never claim a choice was saved when it was not.
     if (!keys[kind]) throw new Error('invalid decor category')
     if (id) localStorage.setItem(keys[kind], id); else localStorage.removeItem(keys[kind])
     window.dispatchEvent(new Event('raven-decor-change'))
   }
   window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal }
-  const chat = document.getElementById('chat-messages')
-  if (chat) {
-    const reload = () => apply(chat)
+  const chat = document.getElementById('chat-messages'), table = document.getElementById('list')
+  const host = chat || table
+  if (host) {
+    const scope = chat ? 'chat' : 'roundtable'
+    function update(wrap) {
+      const person = chat ? (wrap.querySelector('.msg.user') ? 'aying' : 'lianyan') : wrap.dataset.from
+      if (!['aying','lianyan','yao'].includes(person)) return
+      if (table) { wrap.querySelector('.body')?.classList.add('decor-message'); wrap.querySelector('.who')?.classList.add('decor-avatar') }
+      apply(wrap, selection(scope, person))
+    }
+    const selector = chat ? '.msg-wrap' : '.msg[data-from]'
+    const reload = () => host.querySelectorAll(selector).forEach(update)
     reload()
-    // Observe new message wrappers only; streaming text and decoration nodes do not cause rescans.
     new MutationObserver(records => {
-      const bubble = states.get(chat)?.bubble
       for (const record of records) for (const node of record.addedNodes) {
         if (node.nodeType !== 1 || node.classList.contains('decor-corner')) continue
-        if (node.matches('.msg-wrap')) {
-          node.querySelectorAll(':scope > label').forEach(el => el.classList.add('decor-avatar'))
-          node.querySelectorAll('.msg').forEach(el => decorateMessage(el, bubble))
-        } else if (node.matches('.msg')) decorateMessage(node, bubble)
+        if (node.matches(selector)) update(node)
+        else node.querySelectorAll(selector).forEach(update)
       }
-    }).observe(chat, { childList: true, subtree: true })
-    window.addEventListener('storage', e => { if (!e.key || (Object.values(keys).includes(e.key) || e.key === 'raven-decor-library')) reload() })
+    }).observe(host, { childList: true, subtree: true })
+    window.addEventListener('storage', e => { if (!e.key || e.key.startsWith('raven-decor-')) reload() })
     window.addEventListener('raven-decor-change', reload)
     window.addEventListener('pageshow', reload)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reload() })
