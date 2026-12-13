@@ -15,8 +15,22 @@ function toError(value, fallback = 'Codex App Server 请求失败') {
 }
 
 function redactSensitive(value) {
-  return String(value || '')
-    .replace(/(?:\/[^\s"']+)*\/\.crossing-uploads\/[a-f0-9]{32}\.[a-z]+/g, '[临时附件]')
+  // 旧写法 (?:\/[^\s"']+)* 是嵌套量词，遇到长路径/长输出会灾难性回溯，把桥的事件循环卡死（1213）。
+  // 先用 includes 判断，再用线性写法匹配。
+  let text = String(value || '')
+  if (text.includes('.crossing-uploads/')) {
+    // 核心片段线性匹配，前面的路径前缀手工往回数，避免 [^\s"']* 在长串上的二次方扫描
+    const core = /\/\.crossing-uploads\/[a-f0-9]{32}\.[a-z]+/g
+    let out = '', last = 0, m
+    while ((m = core.exec(text))) {
+      let start = m.index
+      while (start > last && !/[\s"']/.test(text[start - 1])) start--
+      out += text.slice(last, start) + '[临时附件]'
+      last = m.index + m[0].length
+    }
+    text = out + text.slice(last)
+  }
+  return text
     .replace(/(authorization\s*[:=]\s*(?:bearer\s+)?)\S+/ig, '$1[已隐藏]')
     .replace(/\b(sk-[A-Za-z0-9_-]{12,}|(?:api[_-]?key|token|secret|password)\s*[:=]\s*)\S+/ig, '[已隐藏]')
 }
