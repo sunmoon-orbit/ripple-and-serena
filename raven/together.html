@@ -50,6 +50,20 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #trange { flex-basis: 100%; order: 3; accent-color: #9cc2ff; }
 #tnow { border: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; background: rgba(255,255,255,.12); color: var(--text); }
 #nogl { position: fixed; inset: 0; display: none; z-index: 0; background: radial-gradient(ellipse at 50% 0%, #2a5d9a 0%, #071733 45%, #030a18 80%); }
+#back { left: calc(12px + env(safe-area-inset-left, 0px)); }
+#tbar { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); }
+#sub1, #sub2 { text-shadow: 0 1px 6px #04152b, 0 0 16px #04152b; }
+#sub2 { color: rgba(225,240,255,.68); }
+@media (max-height: 540px) {
+  #count { top: max(12vh, env(safe-area-inset-top, 0px)); }
+  #num { font-size: min(17vh, 19vw); }
+  #sub1 { font-size: 14px; margin-top: 3px; }
+  #sub2 { margin-top: 8px; letter-spacing: 2px; }
+}
+@media (pointer: coarse) {
+  #trange { min-height: 30px; }
+  #tnow { min-height: 36px; }
+}
 </style>
 </head>
 <body>
@@ -113,7 +127,8 @@ const FLOOR = x => 0.13 + 0.018 * Math.sin(x * 3.1 + 0.4) + 0.009 * Math.sin(x *
 // 第五版（1021 她：「左右移动的时候，光是成柱体随着移动的，这不符合正常光线照射的逻辑」）：
 // 太阳换角度时，水面上光进来的那个口子基本不挪（只挪一点点），光柱是绕着口子「转」，落到沙上的那块才跑得远。
 const apexX = sun => 0.5 + (sun - 0.5) * 0.12
-const leanOf = sun => -(sun - 0.5) * 1.35
+// 窄屏收住倾角，避免整群鱼跟着光柱游出画面。
+const leanOf = sun => -(sun - 0.5) * Math.min(1.35, AS * 1.24)
 function beams(sun, a) {
   const lean = leanOf(sun), ax = apexX(sun)
   const D = norm([lean, -1])
@@ -130,7 +145,7 @@ function shaftAt(px, py, b) {
   const rx = px - b.A[0], ry = py - b.A[1]
   const s = rx * b.D[0] + ry * b.D[1], pp = rx * -b.D[1] + ry * b.D[0]
   const w = b.w0 + Math.max(0, s) * b.k
-  return sstep(w, w * 0.25, Math.abs(pp)) * sstep(0, 0.05, s) * Math.exp(-s * 0.85) * b.s
+  return Math.exp(-2.65 * (pp / w) ** 2) * sstep(0, 0.035, s) * Math.exp(-s * 0.85) * b.s
 }
 function lightAt(x, y, B, a) { let l = 0; for (const b of B) l += shaftAt(x * a, y, b); return Math.min(1.2, l) }
 
@@ -140,7 +155,7 @@ const gl = glc.getContext('webgl', { antialias: false, premultipliedAlpha: false
 const VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`
 const FS = `
 precision highp float;
-uniform vec2 R; uniform float T; uniform float SUN; uniform float BX; uniform float BL;
+uniform vec2 R; uniform float T; uniform float SUN, LEAN; uniform float BX; uniform float BL;
 uniform vec3 C_BOT, C_TOP, C_BEAM, C_CORE, C_SURF, C_GLOW, C_UP, C_SAND, C_SLIT, C_HAZE;
 uniform float INT, WM, SIDE;
 float floorY(float x){ return 0.13 + 0.018*sin(x*3.1+0.4) + 0.009*sin(x*8.3+1.7); }
@@ -161,8 +176,18 @@ float caustic(vec2 uv, float t){
 float shaft(vec2 P, vec2 A, vec2 D, float w0, float k, float t, out float streak){
   vec2 r = P - A; float s = dot(r, D); float pp = dot(r, vec2(-D.y, D.x));
   float w = w0 + max(s, 0.)*k;
-  float m = smoothstep(w, w*0.25, abs(pp)) * smoothstep(0., 0.05, s) * exp(-s*0.85);
-  streak = 0.55 + 0.75*n1(pp/w*7.0 + t*0.25) * n1(pp/w*3.0 - t*0.17 + 9.0);
+  // 按光线角度采样，水面波纹折出的亮丝向深处扇开。
+  float q = pp/w;
+  float m = exp(-2.65*q*q - max(s,0.)*.85) * smoothstep(0., .035, s);
+  streak = 0.;
+  if (abs(q) < 1.65) {
+    float tide = sin(t*.46 + A.x*13.)*.065;
+    float lane = n1(q*3.8 + tide*2. + 14.);
+    float rib = n1(q*11. - tide*3. + lane*.8 + 32.);
+    float silk = n1(q*28. + tide*5. + rib + 71.);
+    float detail = 1. - smoothstep(.12, .93, s);
+    streak = .21 + .72*lane + .72*rib*rib + .52*silk*silk*silk*detail;
+  }
   return m;
 }
 void main(){
@@ -173,7 +198,7 @@ void main(){
   // 深水：几乎黑的藏青，越往上越带一点蓝
   vec3 col = mix(C_BOT, C_TOP, smoothstep(0.05, 1.0, uv.y));
   // 三根光柱
-  float lean = -(SUN - 0.5)*1.35;
+  float lean = LEAN;
   float AX = 0.5 + (SUN - 0.5)*0.12;   // 光口只挪一点，光柱绕着它转（跟 JS 的 apexX/leanOf 一致）
   vec2 D0 = normalize(vec2(lean, -1.)), D1 = normalize(vec2(lean*1.15 - 0.05, -1.)), D2 = normalize(vec2(lean*0.85 + 0.06, -1.));
   float st0, st1, st2;
@@ -183,18 +208,20 @@ void main(){
   float fy = floorY(uv.x);
   float above = smoothstep(fy - 0.01, fy + 0.04, uv.y);
   float beam = (b0*st0 + b1*st1 + b2*st2) * above;
-  col += C_BEAM * beam * 0.62 * INT;
-  col += C_CORE * b0*b0*b0 * 0.30 * above * INT;   // 主光柱芯子发白
-  // 水面：大部分是暗的波纹，只有光口那一块亮成一团
-  // 1020 她：「顶上就好像只有中间那一块……太突兀」——水面整条都该有晃动的亮，离太阳越远越淡，光口本身更宽更软
-  float surf = smoothstep(0.80, 1.0, uv.y);
-  float sc = caustic(vec2(uv.x*a*1.4 + SUN*0.5, uv.y*4.0), t*0.5);
-  float sc2 = caustic(vec2(uv.x*a*0.7 - SUN*0.3 + 3.0, uv.y*2.5), t*0.37);
-  float near = exp(-abs(uv.x - AX)*a*1.6);
-  col += C_SURF * surf * (0.16 + 0.22*near) * (0.6 + sc*0.9 + sc2*0.5);
-  vec2 hole = vec2((uv.x - AX)*a*0.55, (uv.y - 1.0)*2.0);
-  float glow = exp(-dot(hole, hole)*14.0);
-  col += C_GLOW * glow * (0.55 + sc*0.45) * (0.4 + 0.6*INT);
+  // 外层散射偏蓝，只有最亮的细束透出白芯
+  float veil = sqrt(max(0., b0)) + .32*SIDE*sqrt(max(0., b1+b2));
+  col += C_BEAM * (beam*.55 + veil*.19*above) * INT;
+  col += C_CORE * beam*beam * .19 * INT;
+  if (uv.y > .76) {
+    float surf = smoothstep(.76, 1., uv.y);
+    float sc = caustic(vec2(P.x*1.4 + SUN*.5, uv.y*5.), t*.5);
+    float sc2 = caustic(vec2(P.x*.7 - SUN*.3 + 3., uv.y*3.), t*.37);
+    float dx = (uv.x - AX)*a;
+    float wave = .45 + sc*1.15 + sc2*.68;
+    col += C_SURF * surf * (.14 + .24*exp(-abs(dx)*2.)) * wave;
+    vec2 hole = vec2(dx*2.8, (uv.y - 1.)*10.);
+    col += C_GLOW * exp(-dot(hole,hole)) * surf * (.32 + wave*.36) * (.4 + .6*INT);
+  }
   col += C_UP * smoothstep(0.6, 1.0, uv.y);   // 整个上半截稍亮一点，不让光口孤零零的
   // 沙地：本身很暗；光柱落地的那一块才有光网
   if (uv.y < fy) {
@@ -224,6 +251,9 @@ void main(){
   // 远处一层薄雾：靠中下方，给前后拉开一点距离
   col += C_HAZE * exp(-((uv.y - 0.35)*3.0)*((uv.y - 0.35)*3.0)) * 0.6;
   vec2 v = uv - vec2(0.5, 0.55); col *= 1.0 - dot(v, v)*0.9;
+  // 柔化水面过曝，保留波纹
+  vec3 hot = max(col - .68, vec3(0.));
+  col = min(col, vec3(.68)) + .32*hot/(hot+.32);
   gl_FragColor = vec4(col, 1.0);
 }`
 
@@ -238,7 +268,7 @@ try {
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-  for (const k of ['R', 'T', 'SUN', 'BX', 'BL', 'C_BOT', 'C_TOP', 'C_BEAM', 'C_CORE', 'C_SURF', 'C_GLOW', 'C_UP', 'C_SAND', 'C_SLIT', 'C_HAZE', 'INT', 'WM', 'SIDE']) U[k] = gl.getUniformLocation(prog, k)
+  for (const k of ['R', 'T', 'SUN', 'LEAN', 'BX', 'BL', 'C_BOT', 'C_TOP', 'C_BEAM', 'C_CORE', 'C_SURF', 'C_GLOW', 'C_UP', 'C_SAND', 'C_SLIT', 'C_HAZE', 'INT', 'WM', 'SIDE']) U[k] = gl.getUniformLocation(prog, k)
   glOK = true
 } catch (e) { console.warn(e); document.getElementById('nogl').style.display = 'block' }
 
@@ -251,7 +281,7 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1)
   W = innerWidth; H = innerHeight; AS = W / H
   fg.width = W * DPR; fg.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
-  const s = 0.55
+  const s = Math.min(0.65, Math.sqrt(850000 / (W * H)) / DPR)
   glc.width = Math.round(W * s * DPR); glc.height = Math.round(H * s * DPR)
   if (glOK) gl.viewport(0, 0, glc.width, glc.height)
 }
@@ -335,11 +365,12 @@ function drawRock(par, B) {
 // 远处的鱼影：小、淡，慢慢横着游过去
 const fish = Array.from({ length: 6 }, (_, i) => ({ x: Math.random(), y: 0.45 + Math.random() * 0.3, s: 0.5 + Math.random() * 0.6, v: 0.012 + Math.random() * 0.01, dir: i % 2 ? 1 : -1, ph: Math.random() * 6 }))
 function drawFish(f, t, dt, B, par) {
-  f.x += f.v * f.dir * dt * P.swim
+  f.ph += dt * P.swim * (.42 + .12*f.s)
+  f.x += f.v * f.dir * dt * P.swim * (1 + .22*Math.sin(f.ph*2))
   if (f.x > 1.15) f.x = -0.15; if (f.x < -0.15) f.x = 1.15
-  const x = X(f.x) + par * 10, y = Y(f.y + Math.sin(t * 0.5 + f.ph) * 0.008), L = 26 * f.s
+  const x = X(f.x) + par * 10, y = Y(f.y + Math.sin(f.ph) * .018), L = 26 * f.s
   const lit = lightAt(f.x, f.y, B, AS)
-  ctx.save(); ctx.translate(x, y); ctx.scale(f.dir, 1)
+  ctx.save(); ctx.translate(x, y); ctx.scale(f.dir, 1); ctx.rotate(-.28*Math.cos(f.ph))
   ctx.beginPath()
   ctx.moveTo(L * 0.5, 0)
   ctx.quadraticCurveTo(L * 0.1, -L * 0.22, -L * 0.3, -L * 0.04)
@@ -442,8 +473,9 @@ const nearFish = { x: -0.2, y: 0.42, dir: 1, v: 0.035, ph: 0, wait: 2 }
 function stepNearFish(dt, t) {
   const f = nearFish
   if (f.wait > 0) { f.wait -= dt; return }
-  f.x += f.v * f.dir * dt * P.swim; f.ph += dt * P.swim
-  f.y += Math.sin(t * 0.6) * dt * 0.006
+  f.ph += dt * P.swim
+  f.x += f.v * f.dir * dt * P.swim * (1 + .18*Math.sin(f.ph*1.8))
+  f.y += Math.sin(f.ph * .6) * dt * P.swim * .009
   if (f.x > 1.2 || f.x < -0.2) { f.dir = -f.dir; f.y = 0.32 + Math.random() * 0.25; f.wait = 6 + Math.random() * 8 }
 }
 function drawNearFish(t, B) {
@@ -451,7 +483,7 @@ function drawNearFish(t, B) {
   const L = Math.min(W, H) * 0.13, x = X(f.x), y = Y(f.y)
   const lit = Math.min(1, lightAt(f.x, f.y, B, AS) * 1.6)
   const wag = Math.sin(f.ph * 7) * 0.22
-  ctx.save(); ctx.translate(x, y); ctx.scale(f.dir, 1)
+  ctx.save(); ctx.translate(x, y); ctx.scale(f.dir, 1); ctx.rotate(-.25*Math.sin(f.ph*.6))
   const body = new Path2D()
   body.moveTo(L * 0.5, 0)
   body.bezierCurveTo(L * 0.35, -L * 0.2, -L * 0.1, -L * 0.22, -L * 0.3, -L * 0.03)
@@ -476,38 +508,45 @@ const SCHOOL = Array.from({ length: 150 }, () => {
   const rel = (Math.random() + Math.random()) / 2                // 在鱼带里的位置：0 尾 → 1 头，中间多
   return { rel, off: (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, z: Math.random(), ph: Math.random() * 6.28, jit: Math.random() * 0.02 }
 })
-const school = { c: 0, turnAt: 6 }
-const BAND = 0.38                                                 // 鱼带有多长（沿路径）
-function schoolPos(u, off, t, b) {
-  const s = 0.98 - u * 0.85                                       // 沿光柱的深度：靠底 → 靠水面
-  const w = b.w0 + Math.max(0, s) * b.k
-  const swirl = Math.sin(u * Math.PI * 1.7 + t * 0.22) * w * 0.75 + off * w * 0.32
-  const px = b.A[0] + b.D[0] * s - b.D[1] * swirl, py = b.A[1] + b.D[1] * s + b.D[0] * swirl
-  return [px / AS, py]
+// 每条鱼沿同一条弯曲水路游，转向波从领头鱼传到队尾。
+const school = { c: 0, clock: 0, turnAt: 6 }
+const BAND = .42
+function schoolPos(u, f, clock, b, turn) {
+  const depth = .93 - u * .83
+  const w = Math.min(b.w0 + depth * b.k, AS * .36)
+  const phase = clock * .34 - (1 - f.rel) * 1.8
+  const bend = Math.sin(u * 7.4 + phase) * .48
+  const spread = (.36 + .97 * Math.sin(Math.PI * f.rel)) * (1 + .15*Math.sin(phase*2))
+  const drift = .09*Math.sin(clock*.83 + f.ph) + .05*Math.sin(clock*1.4 + f.z*8)
+  const swirl = w * (bend + f.off * spread + drift + .29 * Math.exp(-turn*turn*.8))
+  return [(b.A[0] + b.D[0]*depth - b.D[1]*swirl) / AS, b.A[1] + b.D[1]*depth + b.D[0]*swirl]
 }
-function drawSchool(t, dt, B) {
+function drawSchool(dt, B) {
   const b = B[0]
-  school.c += dt * 0.03 * P.swim
-  if (school.c > 1 + BAND + 0.25) school.c = -0.05                 // 整群游没了，歇一下再从底下来
-  if (t > school.turnAt + 3) school.turnAt = t + 5 + Math.random() * 5
+  school.clock += dt * P.swim
+  const clock = school.clock
+  const speed = .033 + .005*Math.sin(clock*.72)
+  school.c += dt * speed * P.swim
+  if (school.c > 1 + BAND + .25) school.c = -.05
+  if (clock > school.turnAt + 3) school.turnAt = clock + 5 + Math.random() * 5
   for (const f of SCHOOL) {
-    const u = school.c - (1 - f.rel) * BAND + f.jit
+    const u = school.c - (1 - f.rel) * BAND + f.jit + .01*Math.sin(clock*.55 + f.ph)
     if (u < 0 || u > 1) continue
-    const off = f.off * Math.sin(Math.PI * Math.min(1, Math.max(0, f.rel))) * 1.3
-    const [x0, y0] = schoolPos(u - 0.004, off, t, b)
-    const [x1, y1] = schoolPos(u, off, t, b)
-    const fade = Math.min(1, u / 0.08) * (1 - sstep(0.62, 1.0, u))
-    if (fade < 0.02) continue
+    const turn = clock - school.turnAt - (1 - f.rel)*1.6 - f.jit*12
+    const [x1, y1] = schoolPos(u, f, clock, b, turn)
+    const fade = sstep(0, .1, u) * (1 - sstep(.64, 1, u)) * sstep(0, .06, y1 - FLOOR(x1))
+    if (fade < .02) continue
+    // 用游动速度求朝向，包含水流带来的横移
+    const [x0, y0] = schoolPos(u - speed*.06, f, clock-.06, b, turn-.06)
+    const ang = Math.atan2(-(y1-y0)*H, (x1-x0)*W)
     const L = Math.min(1, lightAt(x1, y1, B, AS) * 1.5)
-    // 拐弯：从头到尾依次侧身、闪一下
-    const dtTurn = t - school.turnAt - (1 - f.rel) * 0.9
-    const flash = Math.exp(-dtTurn * dtTurn * 10)
-    const ang = Math.atan2(-(y1 - y0) * H, (x1 - x0) * W) + flash * 0.6 * Math.sin(f.ph)
-    const len = Math.min(W, H) * 0.02 * (0.55 + f.z * 0.9)
-    const a = fade * (0.25 + 0.75 * f.z) * (0.35 + L * 0.55 + flash * 0.5)
+    const flash = Math.exp(-turn*turn*5) * (.22 + .78*L)
+    const len = Math.min(W, H, 620) * 0.021 * (0.55 + f.z * 0.9)
+    const behindText = (1 - sstep(.08, .22, Math.abs(y1 - .72))) * (1 - sstep(90, 160, Math.abs(x1 - .5)*W))
+    const a = fade * (1 - .72*behindText) * (0.25 + 0.75 * f.z) * (0.35 + L * 0.55 + flash * 0.5)
     const lum = Math.min(1, L * 0.8 + flash * 0.7)
     ctx.save(); ctx.translate(X(x1), Y(y1)); ctx.rotate(ang)
-    const wag = Math.sin(t * 10 + f.ph) * len * 0.12
+    const wag = Math.sin(clock * (8 + 3*f.z) + f.ph) * len * 0.12
     ctx.fillStyle = `rgba(${(140 + lum * 110) | 0},${(165 + lum * 88) | 0},${(195 + lum * 60) | 0},${Math.min(1, a).toFixed(3)})`
     ctx.beginPath(); ctx.ellipse(0, 0, len * 0.5, len * (0.15 + flash * 0.13), 0, 0, Math.PI * 2); ctx.fill()
     ctx.beginPath(); ctx.moveTo(-len * 0.42, 0); ctx.lineTo(-len * 0.72, -len * 0.15 + wag); ctx.lineTo(-len * 0.72, len * 0.15 + wag); ctx.closePath(); ctx.fill()
@@ -752,7 +791,7 @@ function frame(now) {
   const BL = Math.min(1, lightAt(BX, FLOOR(BX) + 0.03, B, AS) * 1.6)
   if (glOK) {
     gl.uniform2f(U.R, glc.width, glc.height); gl.uniform1f(U.T, t)
-    gl.uniform1f(U.SUN, sunL); gl.uniform1f(U.BX, BX); gl.uniform1f(U.BL, BL)
+    gl.uniform1f(U.SUN, sunL); gl.uniform1f(U.LEAN, leanOf(sunL)); gl.uniform1f(U.BX, BX); gl.uniform1f(U.BL, BL)
     for (const k of ['bot', 'top', 'beam', 'core', 'surf', 'glow', 'up', 'sand', 'slit', 'haze']) gl.uniform3fv(U['C_' + k.toUpperCase()], P[k])
     gl.uniform1f(U.INT, P.inten); gl.uniform1f(U.WM, P.width); gl.uniform1f(U.SIDE, P.side)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -763,7 +802,7 @@ function frame(now) {
   for (const f of fish) drawFish(f, t, dt, B, par)
   drawSparks(t, dt, B)
   drawWorms(t, dt, par)
-  drawSchool(t, dt, B)
+  drawSchool(dt, B)
   drawSilt(t, dt, B)
   drawStuff(t, B)
   drawBottle(t, B, sunL, par)
