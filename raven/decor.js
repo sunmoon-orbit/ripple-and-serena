@@ -85,7 +85,14 @@
         if (row.type === 'pendant') merged.pendants.push({ ...common, image: row.image, scale: 1.5, left: -.25, top: -.25 })
         else {
           const frame = row.type === 'bubble'
-          const side = role => ({ frame: frame ? row.image : data.bubbles[0][role].frame, slice: frame ? String(Math.round(Math.min(row.width,row.height)*.22)) : data.bubbles[0][role].slice,
+          // Long bar frames (e.g. the stretched deer): slice at the body edges and scale the border so text sits inside the body.
+          const long = frame && row.width / row.height > 2.2
+          // Cut through the middle of the body so only a 5px strip stretches: tall bubbles keep round ends instead of pillars.
+          const lk = .09, lt = Math.round(row.height * .55), lb = row.height - lt - 5, ls = Math.round(row.width * .09), ll = Math.round(row.width * .19)
+          const bwv = [lt, ls, lb, ll].map(n => Math.round(n * lk))
+          const padv = [Math.round(row.height * .345 * lk) + 5, Math.round(row.width * .06 * lk) + 8, Math.round(row.height * .11 * lk) + 5, Math.round(row.width * .06 * lk) + 8]
+          const side = role => ({ frame: frame ? row.image : data.bubbles[0][role].frame, slice: long ? [lt, ls, lb, ll].join(' ') : frame ? String(Math.round(Math.min(row.width,row.height)*.22)) : data.bubbles[0][role].slice,
+            bw: long ? bwv.map(n => n + 'px').join(' ') : '', pad: long ? padv.map(n => n + 'px').join(' ') : '', minh: long ? (bwv[0] + bwv[2]) + 'px' : '',
             corners: frame ? [] : [{ src: row.image, position: 'tl', size: 48 }] })
           merged.bubbles.push({ ...common, image: row.image, assistant: side('assistant'), user: side('user') })
         }
@@ -157,6 +164,7 @@
         for (const role of ['assistant', 'user']) {
           root.style.setProperty('--decor-' + role + '-frame', 'url("' + asset(bubble[role].frame) + '")')
           root.style.setProperty('--decor-' + role + '-slice', bubble[role].slice)
+          for (const k of ['bw', 'pad', 'minh']) { if (bubble[role][k]) root.style.setProperty('--decor-' + role + '-' + k, bubble[role][k]); else root.style.removeProperty('--decor-' + role + '-' + k) }
         }
         state.bubble = bubble; root.dataset.decorBubble = bubble.id
       }
