@@ -78,6 +78,83 @@
           }
         ]
       }
+    },
+    {
+      "id": "wolf-set",
+      "name": "小狼 · 月光",
+      "description": "趴着的小狼、月亮和大尾巴。装饰固定，气泡随字数伸缩。",
+      "assistant": {
+        "frame": "decor/wolf/base.png",
+        "slice": "140 160 150 160",
+        "bw": "22px 26px 24px 26px",
+        "pad": "14px 24px 14px 24px",
+        "minh": "52px",
+        "corners": [
+          {
+            "src": "decor/wolf/wolf.png",
+            "position": "tl",
+            "size": 78,
+            "dy": 4
+          },
+          {
+            "src": "decor/wolf/moon.png",
+            "position": "tr",
+            "size": 58
+          },
+          {
+            "src": "decor/wolf/paw.png",
+            "position": "bl",
+            "size": 46
+          },
+          {
+            "src": "decor/wolf/bow.png",
+            "position": "br",
+            "size": 72,
+            "dx": -40
+          },
+          {
+            "src": "decor/wolf/tail.png",
+            "position": "br",
+            "size": 44
+          }
+        ]
+      },
+      "user": {
+        "frame": "decor/wolf/base.png",
+        "slice": "140 160 150 160",
+        "bw": "22px 26px 24px 26px",
+        "pad": "14px 24px 14px 24px",
+        "minh": "52px",
+        "corners": [
+          {
+            "src": "decor/wolf/wolf.png",
+            "position": "tl",
+            "size": 78,
+            "dy": 4
+          },
+          {
+            "src": "decor/wolf/moon.png",
+            "position": "tr",
+            "size": 58
+          },
+          {
+            "src": "decor/wolf/paw.png",
+            "position": "bl",
+            "size": 46
+          },
+          {
+            "src": "decor/wolf/bow.png",
+            "position": "br",
+            "size": 72,
+            "dx": -40
+          },
+          {
+            "src": "decor/wolf/tail.png",
+            "position": "br",
+            "size": 44
+          }
+        ]
+      }
     }
   ],
   "pendants": [

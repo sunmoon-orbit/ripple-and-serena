@@ -166,6 +166,7 @@
     for (const corner of side.corners || []) {
       const img = document.createElement('img'); img.className = 'decor-corner'; img.alt = ''; img.setAttribute('aria-hidden', 'true')
       img.dataset.corner = corner.position; img.style.setProperty('--corner-size', corner.size + 'px'); img.src = asset(corner.src)
+      if (corner.dx || corner.dy) img.style.translate = (corner.dx || 0) + 'px ' + (corner.dy || 0) + 'px'
       msg.appendChild(img)
     }
     msg.dataset.decorApplied = bubble.id
