@@ -23,6 +23,16 @@ class YanjiNativeStream(context: Context) {
     @Volatile private var stopped = false
     @Volatile private var started = false
     @Volatile private var connection: HttpURLConnection? = null
+    companion object {
+        @Volatile private var current: YanjiNativeStream? = null
+        /** 开关/地址/钥匙变了，立刻断开当前连接（读循环会在下一步退出并按新配置重连或停连）。 */
+        fun reconnectNow() { current?.connection?.disconnect() }
+    }
+    init { current = this }
+    private fun signature(): String {
+        val n = app.getSharedPreferences("yanji_native", Context.MODE_PRIVATE)
+        return (n.getString("moon_base_url", "") ?: "") + "|" + (n.getString("moon_token", "") ?: "")
+    }
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { connection?.disconnect() }
         override fun onLost(network: Network) { connection?.disconnect() }
@@ -39,6 +49,7 @@ class YanjiNativeStream(context: Context) {
         stopped = true
         connection?.disconnect()
         worker.shutdownNow()
+        if (current === this) current = null
         try { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) } catch (_: Exception) {}
     }
 
@@ -68,19 +79,24 @@ class YanjiNativeStream(context: Context) {
             conn.instanceFollowRedirects = false
             conn.setRequestProperty("Authorization", "Bearer $token")
             conn.setRequestProperty("Accept", "text/event-stream")
-            native.getString("push_cursor", null)?.let { conn.setRequestProperty("Last-Event-ID", it) }
+            // 游标属于某个后端+钥匙；换了就不能拿旧游标去问新后端
+            if (native.getString("push_cursor_sig", null) == signature())
+                native.getString("push_cursor", null)?.let { conn.setRequestProperty("Last-Event-ID", it) }
             val code = conn.responseCode
             if (code == 401 || code == 403) { nextFailures = 6; return }
             check(code == 200) { "stream_unavailable" }
             val connectedAt = System.currentTimeMillis()
+            val sig = signature()
             conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                while (!stopped && pushEnabled()) {
+                while (!stopped && pushEnabled() && signature() == sig) {
                     val line = reader.readLine() ?: break
+                    // readLine 阻塞期间可能已被关掉/换了后端或钥匙：解析、弹窗前再查一次
+                    if (stopped || !pushEnabled() || signature() != sig) break
                     if (line.startsWith("data: ")) {
                         val obj = JSONObject(line.substring(6))
                         val data = obj.keys().asSequence().associateWith { obj.optString(it) }
-                        YanjiFCMService.deliver(app, data)
-                        data["eventId"]?.let { native.edit().putString("push_cursor", it).commit() }
+                        YanjiNotifier(app).handleData(data, null, null)
+                        data["eventId"]?.let { native.edit().putString("push_cursor", it).putString("push_cursor_sig", sig).commit() }
                     }
                     if (System.currentTimeMillis() - connectedAt > 60000) nextFailures = 0
                 }

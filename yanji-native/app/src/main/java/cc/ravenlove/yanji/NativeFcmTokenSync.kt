@@ -23,6 +23,7 @@ object NativeFcmTokenSync {
         val app = context.applicationContext
         app.getSharedPreferences(FCM_PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(ENABLED, enabled).apply()
+        YanjiNativeStream.reconnectNow()   // 关了立刻断原生直连；开了让它按新状态重连
         if (enabled) flush(app)
     }
 

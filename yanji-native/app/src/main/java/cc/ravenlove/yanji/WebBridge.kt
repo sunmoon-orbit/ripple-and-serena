@@ -93,6 +93,7 @@ class WebBridge(private val activity: MainActivity) {
             .putString("moon_token", token)
             .apply()
         NativeCallActionQueue.flush(activity)
+        YanjiNativeStream.reconnectNow()
     }
 
     // 新壳同步 token 时同时带上它所属的 HTTPS 后端，避免把自定义后端凭据送往默认主机。
@@ -107,6 +108,7 @@ class WebBridge(private val activity: MainActivity) {
             .apply()
         NativeCallActionQueue.flush(activity)
         NativeFcmTokenSync.flush(activity)
+        YanjiNativeStream.reconnectNow()
     }
 
     // 铃声选择存在网页端的 localStorage 里，锁屏来电的 CallActivity 读不到——
