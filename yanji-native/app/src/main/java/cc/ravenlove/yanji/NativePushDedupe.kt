@@ -15,13 +15,24 @@ object NativePushDedupe {
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "").orEmpty()
         .split('\n').filter { it.isNotEmpty() }
 
+    private val lock = Any()
+
+    /**
+     * 查重 → 弹窗 → 记录，整个过程在同一把进程内的锁里（FCM 服务和原生直连在同一进程，共用它），
+     * 否则两条通道可能同时查到「没见过」各弹一次。show 抛错或记录失败返回 false（调用方别推进游标，
+     * 重试时通知 id 由 eventId 决定，会覆盖同一条而不是再弹一条）。没有 eventId 时直接弹，返回 true。
+     */
+    fun once(context: Context, eventId: String?, show: () -> Unit): Boolean = synchronized(lock) {
+        if (seen(context, eventId)) return@synchronized true   // 已经处理过：对游标来说算成功
+        show()
+        eventId.isNullOrBlank() || remember(context, eventId)
+    }
+
     /** 见过这条吗（只查不记）。没有 eventId 的老消息一律当没见过。 */
-    @Synchronized
     fun seen(context: Context, eventId: String?): Boolean =
         !eventId.isNullOrBlank() && load(context).contains(eventId)
 
     /** 弹窗成功之后再记，弹窗抛错时重试不会被吞掉。返回是否真的写入了存储。 */
-    @Synchronized
     fun remember(context: Context, eventId: String?): Boolean {
         if (eventId.isNullOrBlank()) return false
         val recent = load(context)

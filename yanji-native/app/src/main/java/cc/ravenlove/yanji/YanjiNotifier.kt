@@ -23,26 +23,31 @@ import cc.ravenlove.yanji.YanjiFCMService.Companion.KEY_REPLY
  */
 class YanjiNotifier(base: Context) : ContextWrapper(base) {
 
-    fun handleData(data: Map<String, String>, fallbackTitle: String?, fallbackBody: String?) {
+    /** 返回 false 表示这条没处理成功（弹窗抛错或去重记录没存上），调用方不要推进游标。 */
+    fun handleData(data: Map<String, String>, fallbackTitle: String?, fallbackBody: String?): Boolean {
         // 过期的通知/来电直接丢（FCM 兜底或回放晚到的旧消息）
         val expiresAt = data["expiresAt"]?.toLongOrNull()
-        if (expiresAt != null && expiresAt <= System.currentTimeMillis()) return
-        // 原生直连和 FCM 兜底可能各送来一份同一条：按 eventId 只弹一次。
-        // 先查、弹窗成功后才记，弹窗抛错时下次重试不会被吞掉。
+        if (expiresAt != null && expiresAt <= System.currentTimeMillis()) return true
         val eventId = data["eventId"]
-        if (NativePushDedupe.seen(this, eventId)) return
         val title = data["title"] ?: fallbackTitle ?: "言叽"
-        val body = data["body"] ?: fallbackBody ?: return
-
-        val callChannel = createChannels()
-        val call = IncomingCallPayload.from(data, title, body)
-        if (call != null) {
-            showCallNotification(title, call, callChannel)
-        } else {
-            showNotification(title, body, data["conversationExternalId"])
-        }
-        NativePushDedupe.remember(this, eventId)
+        val body = data["body"] ?: fallbackBody ?: return true
+        // 原生直连和 FCM 兜底可能各送来一份同一条：查重、弹窗、记录在同一把锁里，只弹一次
+        return try {
+            NativePushDedupe.once(this, eventId) {
+                val callChannel = createChannels()
+                val call = IncomingCallPayload.from(data, title, body)
+                if (call != null) {
+                    showCallNotification(title, call, callChannel)
+                } else {
+                    showNotification(title, body, data["conversationExternalId"], stableId(eventId))
+                }
+            }
+        } catch (_: Exception) { false }
     }
+
+    // 有 eventId 就用它的哈希当通知 id：重试/重复投递覆盖同一条，不会弹第二条
+    private fun stableId(eventId: String?): Int =
+        if (eventId.isNullOrBlank()) System.currentTimeMillis().toInt() else eventId.hashCode()
 
     private fun createChannels(): String {
         val mgr = getSystemService(NotificationManager::class.java)
@@ -211,8 +216,7 @@ class YanjiNotifier(base: Context) : ContextWrapper(base) {
         .appendPath(callId ?: "without-id")
         .build()
 
-    private fun showNotification(title: String, body: String, conversationExternalId: String?) {
-        val notifId = System.currentTimeMillis().toInt()
+    private fun showNotification(title: String, body: String, conversationExternalId: String?, notifId: Int) {
 
         val tapIntent = PendingIntent.getActivity(
             this, notifId,
