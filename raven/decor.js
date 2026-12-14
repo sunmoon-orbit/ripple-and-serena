@@ -81,6 +81,7 @@
   function usageOf(ids) {
     const set = new Set(ids), names = { aying:'阿颖', lianyan:'涟言', yao:'林曜' }, out = []
     for (const scope of ['chat','roundtable']) for (const person of Object.keys(names)) {
+      if (scope === 'chat' && person === 'yao') continue // 林曜 has no chat outfit
       const sel = selection(scope, person) // effective result, includes the legacy global choice in chat
       if (Object.values(sel).some(id => set.has(id))) out.push((scope === 'chat' ? '归巢' : '圆桌') + '·' + names[person])
     }
