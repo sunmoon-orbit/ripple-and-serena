@@ -49,17 +49,35 @@
     await localStore('readwrite', store => store.put(row))
     return row.id
   }
-  async function removeLocal(id) {
-    await localStore('readwrite', store => store.delete(id))
-    for (const [kind,key] of Object.entries(keys)) if (localStorage.getItem(key) === id) save(kind, '')
+  async function removeLocalMany(ids) {
+    ids = [...new Set(ids)].filter(id => typeof id === 'string' && id.startsWith('local-'))
+    if (!ids.length) return
+    await localStore('readwrite', store => { for (const id of ids) store.delete(id); return store.count() })
+    const gone = new Set(ids)
+    for (const [kind,key] of Object.entries(keys)) if (gone.has(localStorage.getItem(key))) save(kind, '')
     for (const scope of ['chat','roundtable']) for (const person of ['aying','lianyan','yao']) for (const kind of Object.keys(keys)) {
       const key = profileKey(scope,person,kind)
-      if (localStorage.getItem(key) === id) localStorage.setItem(key, '')
+      if (gone.has(localStorage.getItem(key))) localStorage.setItem(key, '')
     }
+    for (const id of ids) if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); localURLs.delete(urls.get(id)); urls.delete(id) }
     // Other tabs refresh on focus; this signal also updates an open chat immediately.
     localStorage.setItem('raven-decor-library', String(Date.now()))
     window.dispatchEvent(new Event('raven-decor-change'))
   }
+  const removeLocal = id => removeLocalMany([id])
+  async function renameLocal(id, name) {
+    name = String(name || '').trim().slice(0, 40)
+    if (!name || !id?.startsWith('local-')) throw new Error('名字不能为空')
+    const db = await database()
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('images', 'readwrite'), store = tx.objectStore('images'), get = store.get(id)
+      get.onsuccess = () => { if (get.result) store.put({ ...get.result, name }) }
+      tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(new Error('改名失败'))
+    })
+    localStorage.setItem('raven-decor-library', String(Date.now()))
+    window.dispatchEvent(new Event('raven-decor-change'))
+  }
+  const localList = () => localItems()
   let catalogPromise
   const imageCache = new Map()
   const states = new WeakMap()
@@ -184,7 +202,7 @@
     if (id) localStorage.setItem(keys[kind], id); else localStorage.removeItem(keys[kind])
     window.dispatchEvent(new Event('raven-decor-change'))
   }
-  window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal }
+  window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal, removeLocalMany, renameLocal, localList }
   const chat = document.getElementById('chat-messages'), table = document.getElementById('list')
   const host = chat || table
   if (host) {

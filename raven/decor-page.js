@@ -97,6 +97,37 @@
   try { await RavenDecor.removeLocal(id); chosen = saved(); data = await RavenDecor.catalog(); options(); await preview() }
   catch { $('status').textContent = '删除未完成，请检查本地存储权限后重试。' }
  }
+ const typeName = { bubble:'气泡', corner:'角饰', pendant:'挂件' }
+ async function manage() {
+  const rows = await RavenDecor.localList(), box = $('m-list'); box.replaceChildren()
+  const sync = () => { $('m-del').disabled = !box.querySelector('input[type=checkbox]:checked') }
+  if (!rows.length) { box.textContent = '还没有上传过图片。'; sync(); return }
+  for (const row of rows) {
+   const line = document.createElement('div'); line.className = 'm-row'; line.dataset.id = row.id; line.dataset.sig = [row.type,row.width,row.height,row.blob.size].join('|')
+   const cb = document.createElement('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label','选择 ' + row.name); cb.onchange = sync
+   const img = document.createElement('img'); img.alt = ''; img.src = row.image
+   const name = document.createElement('input'); name.type = 'text'; name.maxLength = 40; name.value = row.name; name.setAttribute('aria-label','图片名字')
+   name.onchange = async () => { try { await RavenDecor.renameLocal(row.id, name.value); $('upload-status').textContent = '已改名。'; data = await RavenDecor.catalog(); options() } catch (e) { name.value = row.name; $('upload-status').textContent = e.message } }
+   const meta = document.createElement('small'); meta.textContent = typeName[row.type] + ' ' + row.width + '×' + row.height
+   line.append(cb, img, name, meta); box.append(line)
+  }
+  sync()
+ }
+ const checks = () => [...$('m-list').querySelectorAll('input[type=checkbox]')]
+ $('manage-toggle').onclick = async () => { const open = $('manage').hidden; $('manage').hidden = !open; $('manage-toggle').setAttribute('aria-expanded', String(open)); if (open) await manage() }
+ $('m-all').onclick = () => { checks().forEach(c => c.checked = true); $('m-del').disabled = !checks().length }
+ $('m-none').onclick = () => { checks().forEach(c => c.checked = false); $('m-del').disabled = true }
+ $('m-dups').onclick = () => {
+  const seen = new Set(); let n = 0
+  for (const line of $('m-list').querySelectorAll('.m-row')) { const c = line.querySelector('input[type=checkbox]'); c.checked = seen.has(line.dataset.sig); if (c.checked) n++; seen.add(line.dataset.sig) }
+  $('m-del').disabled = !n; $('upload-status').textContent = n ? '选中了 ' + n + ' 张重复的，确认后点「删除选中」。' : '没有发现尺寸完全相同的重复图。'
+ }
+ $('m-del').onclick = async () => {
+  const ids = checks().filter(c => c.checked).map(c => c.closest('.m-row').dataset.id); if (!ids.length) return
+  if (!confirm('删除选中的 ' + ids.length + ' 张本机图片？正在使用它们的装扮会恢复默认。')) return
+  try { await RavenDecor.removeLocalMany(ids); chosen = saved(); data = await RavenDecor.catalog(); options(); await preview(); await manage(); $('upload-status').textContent = '已删除 ' + ids.length + ' 张。' }
+  catch { $('upload-status').textContent = '删除未完成，请检查本地存储权限后重试。' }
+ }
  $('retry').onclick = init
  window.addEventListener('storage', e => { if (data && (!e.key || e.key.startsWith('raven-decor-'))) init().then(() => tab(kind)) })
  init()
