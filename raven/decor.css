@@ -42,3 +42,9 @@
 #list .decor-message a{color:#78526a}
 #list .raven-decor-scope[data-decor-bubble] .decor-message{margin-top:16px}
 
+/* Corner stickers keep their own size even inside rich-text containers (roundtable .body img{max-width:100%}). */
+.raven-decor-scope .decor-corner { max-width: none !important; }
+/* The wolf set has five fixed stickers; give short messages room so they do not cover the text. */
+.raven-decor-scope[data-decor-bubble=wolf-set] .msg.user:not(.sticker-msg),
+.raven-decor-scope[data-decor-bubble=wolf-set] .msg.assistant:not(.sticker-msg),
+#list .raven-decor-scope[data-decor-bubble=wolf-set] .decor-message { min-width: min(210px, 100%); }
