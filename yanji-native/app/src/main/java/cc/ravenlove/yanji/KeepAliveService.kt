@@ -22,14 +22,23 @@ class KeepAliveService : Service() {
         }
     }
 
+    private var nativeStream: YanjiNativeStream? = null
+
     override fun onCreate() {
         super.onCreate()
         createChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        nativeStream = YanjiNativeStream(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        nativeStream?.ensureStarted()
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        nativeStream?.stop()
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

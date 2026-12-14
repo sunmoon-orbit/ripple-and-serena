@@ -22,6 +22,13 @@ class YanjiFCMService : FirebaseMessagingService() {
         const val KEY_REPLY = "key_quick_reply"   // MainActivity 从 intent 里取回复文字时要用
         const val DIAGNOSTICS_PREFS = "yanji_diagnostics"
         const val CALL_CHANNEL_PROBLEM = "call_channel_problem"
+
+        /** 原生直连通道收到的一条消息，走跟 FCM 完全一样的弹窗逻辑（含 eventId 去重）。 */
+        fun deliver(context: android.content.Context, data: Map<String, String>) {
+            val service = YanjiFCMService()
+            service.attachBaseContext(context.applicationContext)
+            service.handleData(data, null, null)
+        }
     }
 
     override fun onNewToken(token: String) {
@@ -32,15 +39,21 @@ class YanjiFCMService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.data["title"] ?: message.notification?.title ?: "言叽"
-        val body = message.data["body"] ?: message.notification?.body ?: return
+        handleData(message.data, message.notification?.title, message.notification?.body)
+    }
+
+    private fun handleData(data: Map<String, String>, fallbackTitle: String?, fallbackBody: String?) {
+        // 原生直连和 FCM 兜底可能各送来一份同一条：按 eventId 只弹一次
+        if (!NativePushDedupe.firstTime(this, data["eventId"])) return
+        val title = data["title"] ?: fallbackTitle ?: "言叽"
+        val body = data["body"] ?: fallbackBody ?: return
 
         val callChannel = createChannels()
-        val call = IncomingCallPayload.from(message.data, title, body)
+        val call = IncomingCallPayload.from(data, title, body)
         if (call != null) {
             showCallNotification(title, call, callChannel)
         } else {
-            showNotification(title, body, message.data["conversationExternalId"])
+            showNotification(title, body, data["conversationExternalId"])
         }
     }
 
