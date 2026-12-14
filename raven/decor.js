@@ -80,9 +80,11 @@
   const localList = () => localItems()
   function usageOf(ids) {
     const set = new Set(ids), names = { aying:'阿颖', lianyan:'涟言', yao:'林曜' }, out = []
-    try { for (const scope of ['chat','roundtable']) for (const person of Object.keys(names)) for (const kind of Object.keys(keys))
-      if (set.has(localStorage.getItem(profileKey(scope,person,kind)))) out.push((scope === 'chat' ? '归巢' : '圆桌') + '·' + names[person]) } catch {}
-    return [...new Set(out)]
+    for (const scope of ['chat','roundtable']) for (const person of Object.keys(names)) {
+      const sel = selection(scope, person) // effective result, includes the legacy global choice in chat
+      if (Object.values(sel).some(id => set.has(id))) out.push((scope === 'chat' ? '归巢' : '圆桌') + '·' + names[person])
+    }
+    return out
   }
   let catalogPromise
   const imageCache = new Map()

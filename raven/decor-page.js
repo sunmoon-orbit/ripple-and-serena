@@ -120,10 +120,16 @@
  $('manage-toggle').onclick = async () => { const open = $('manage').hidden; $('manage').hidden = !open; $('manage-toggle').setAttribute('aria-expanded', String(open)); if (open) await manage() }
  $('m-all').onclick = () => { checks().forEach(c => c.checked = true); $('m-del').disabled = !checks().length }
  $('m-none').onclick = () => { checks().forEach(c => c.checked = false); $('m-del').disabled = true }
- $('m-dups').onclick = () => {
-  const seen = new Set(); let n = 0
-  for (const line of $('m-list').querySelectorAll('.m-row')) { const c = line.querySelector('input[type=checkbox]'); c.checked = seen.has(line.dataset.sig); if (c.checked) n++; seen.add(line.dataset.sig) }
-  $('m-del').disabled = !n; $('upload-status').textContent = n ? '选中了 ' + n + ' 张重复的，确认后点「删除选中」。' : '没有发现尺寸完全相同的重复图。'
+ $('m-dups').onclick = async () => {
+  $('upload-status').textContent = '正在比对图片内容…'
+  const rows = new Map((await RavenDecor.localList()).map(r => [r.id, r])), seen = new Set(); let n = 0
+  for (const line of $('m-list').querySelectorAll('.m-row')) {
+   const c = line.querySelector('input[type=checkbox]'), row = rows.get(line.dataset.id)
+   if (!row) { c.checked = false; continue }
+   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await row.blob.arrayBuffer())), x => x.toString(16).padStart(2,'0')).join('')
+   const sig = row.type + '|' + hash; c.checked = seen.has(sig); if (c.checked) n++; seen.add(sig)
+  }
+  $('m-del').disabled = !n; $('upload-status').textContent = n ? '选中了 ' + n + ' 张重复的，确认后点「删除选中」。' : '没有发现内容完全相同的重复图。'
  }
  $('m-del').onclick = async () => {
   const ids = checks().filter(c => c.checked).map(c => c.closest('.m-row').dataset.id); if (!ids.length) return
