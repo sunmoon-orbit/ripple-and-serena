@@ -2582,6 +2582,18 @@ const server = http.createServer((req, res) => {
 
   // 阿颖手机 Clash 的配置（1029）：模板和订阅链接都在 ~/clash-serena（仓库外），订阅是她自己用 nano 写进 sub-url 的。
   // Clash 只能带网址来取，没法带头，所以钥匙放在查询串里；对不上一律 404，不让人知道这里有东西。
+  // 1214：配置文件直接下载（含节点密钥的 yaml 放 ~/clash-serena/out，同一把钥匙 k，对不上一律 404）
+  if (url.pathname.startsWith('/raven/clash/file/') && req.method === 'GET') {
+    const dir = path.join(process.env.HOME || '/home/ripple', 'clash-serena')
+    let key = ''; try { key = fs.readFileSync(path.join(dir, 'key'), 'utf8').trim() } catch {}
+    const k = url.searchParams.get('k') || ''
+    const a = Buffer.from(k), b = Buffer.from(key)
+    const name = path.basename(decodeURIComponent(url.pathname.slice('/raven/clash/file/'.length)))
+    const abs = path.join(dir, 'out', name)
+    if (!key || a.length !== b.length || !require('crypto').timingSafeEqual(a, b) || !/\.ya?ml$/.test(name) || !fs.existsSync(abs)) { res.writeHead(404); res.end(); return }
+    res.writeHead(200, { 'Content-Type': 'text/yaml; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}` })
+    res.end(fs.readFileSync(abs)); return
+  }
   if (url.pathname === '/raven/clash/serena.yaml' && req.method === 'GET') {
     const dir = path.join(process.env.HOME || '/home/ripple', 'clash-serena')
     const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8').trim() } catch { return '' } }
