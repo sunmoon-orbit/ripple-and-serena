@@ -93,7 +93,8 @@
  }
  $('delete-local').onclick = async () => {
   const id = chosen[kind]; if (!id?.startsWith('local-')) return
-  if (!confirm('删除这张本机图片？正在使用它的装扮会恢复默认。')) return
+  const users = RavenDecor.usageOf([id])
+  if (!confirm('删除这张本机图片？' + (users.length ? '\n正在使用它的：' + users.join('、') + '，会恢复默认。' : ''))) return
   try { await RavenDecor.removeLocal(id); chosen = saved(); data = await RavenDecor.catalog(); options(); await preview() }
   catch { $('status').textContent = '删除未完成，请检查本地存储权限后重试。' }
  }
@@ -107,9 +108,11 @@
    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label','选择 ' + row.name); cb.onchange = sync
    const img = document.createElement('img'); img.alt = ''; img.src = row.image
    const name = document.createElement('input'); name.type = 'text'; name.maxLength = 40; name.value = row.name; name.setAttribute('aria-label','图片名字')
-   name.onchange = async () => { try { await RavenDecor.renameLocal(row.id, name.value); $('upload-status').textContent = '已改名。'; data = await RavenDecor.catalog(); options() } catch (e) { name.value = row.name; $('upload-status').textContent = e.message } }
+   const desc = document.createElement('input'); desc.type = 'text'; desc.maxLength = 80; desc.placeholder = '描述（可不写）'; desc.value = row.desc || ''; desc.setAttribute('aria-label','图片描述')
+   name.onchange = desc.onchange = async () => { try { await RavenDecor.renameLocal(row.id, name.value, desc.value); $('upload-status').textContent = '已改名。'; data = await RavenDecor.catalog(); options() } catch (e) { name.value = row.name; $('upload-status').textContent = e.message } }
    const meta = document.createElement('small'); meta.textContent = typeName[row.type] + ' ' + row.width + '×' + row.height
-   line.append(cb, img, name, meta); box.append(line)
+   const fields = document.createElement('div'); fields.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px'; fields.append(name, desc)
+   line.append(cb, img, fields, meta); box.append(line)
   }
   sync()
  }
@@ -124,7 +127,8 @@
  }
  $('m-del').onclick = async () => {
   const ids = checks().filter(c => c.checked).map(c => c.closest('.m-row').dataset.id); if (!ids.length) return
-  if (!confirm('删除选中的 ' + ids.length + ' 张本机图片？正在使用它们的装扮会恢复默认。')) return
+  const users = RavenDecor.usageOf(ids)
+  if (!confirm('删除选中的 ' + ids.length + ' 张本机图片？' + (users.length ? '\n正在使用它们的：' + users.join('、') + '，会恢复默认。' : ''))) return
   try { await RavenDecor.removeLocalMany(ids); chosen = saved(); data = await RavenDecor.catalog(); options(); await preview(); await manage(); $('upload-status').textContent = '已删除 ' + ids.length + ' 张。' }
   catch { $('upload-status').textContent = '删除未完成，请检查本地存储权限后重试。' }
  }

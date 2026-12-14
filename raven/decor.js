@@ -65,19 +65,25 @@
     window.dispatchEvent(new Event('raven-decor-change'))
   }
   const removeLocal = id => removeLocalMany([id])
-  async function renameLocal(id, name) {
-    name = String(name || '').trim().slice(0, 40)
+  async function renameLocal(id, name, desc) {
+    name = String(name || '').trim().slice(0, 40); desc = String(desc || '').trim().slice(0, 80)
     if (!name || !id?.startsWith('local-')) throw new Error('名字不能为空')
     const db = await database()
     await new Promise((resolve, reject) => {
       const tx = db.transaction('images', 'readwrite'), store = tx.objectStore('images'), get = store.get(id)
-      get.onsuccess = () => { if (get.result) store.put({ ...get.result, name }) }
+      get.onsuccess = () => { if (get.result) store.put({ ...get.result, name, desc }) }
       tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(new Error('改名失败'))
     })
     localStorage.setItem('raven-decor-library', String(Date.now()))
     window.dispatchEvent(new Event('raven-decor-change'))
   }
   const localList = () => localItems()
+  function usageOf(ids) {
+    const set = new Set(ids), names = { aying:'阿颖', lianyan:'涟言', yao:'林曜' }, out = []
+    try { for (const scope of ['chat','roundtable']) for (const person of Object.keys(names)) for (const kind of Object.keys(keys))
+      if (set.has(localStorage.getItem(profileKey(scope,person,kind)))) out.push((scope === 'chat' ? '归巢' : '圆桌') + '·' + names[person]) } catch {}
+    return [...new Set(out)]
+  }
   let catalogPromise
   const imageCache = new Map()
   const states = new WeakMap()
@@ -99,7 +105,7 @@
       const merged = { bubbles: [...data.bubbles], pendants: [...data.pendants] }
       let rows = []; try { rows = await localItems() } catch {} // Builtins remain usable without IndexedDB.
       for (const row of rows) {
-        const common = { id: row.id, name: row.name, local: true, description: row.type === 'corner' ? '自定义角饰 · 搭配素雅底框' : '本机自定义图片' }
+        const common = { id: row.id, name: row.name, local: true, description: row.desc || (row.type === 'corner' ? '自定义角饰 · 搭配素雅底框' : '本机自定义图片') }
         if (row.type === 'pendant') merged.pendants.push({ ...common, image: row.image, scale: 1.5, left: -.25, top: -.25 })
         else {
           const frame = row.type === 'bubble'
@@ -202,7 +208,7 @@
     if (id) localStorage.setItem(keys[kind], id); else localStorage.removeItem(keys[kind])
     window.dispatchEvent(new Event('raven-decor-change'))
   }
-  window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal, removeLocalMany, renameLocal, localList }
+  window.RavenDecor = { catalog, selection, apply, save, refresh, upload, removeLocal, removeLocalMany, renameLocal, localList, usageOf }
   const chat = document.getElementById('chat-messages'), table = document.getElementById('list')
   const host = chat || table
   if (host) {
