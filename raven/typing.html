@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>敲敲键盘</title>
+<style>
+:root{--bg:#f6f1e9;--ink:#2b2a33;--soft:#8a8578;--card:#fffdf8;--ok:#4c9a6a;--hit:#e8a33d;--line:#e4dccd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:20px 12px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--soft);font-size:13px;margin-bottom:14px;text-align:center}
+.levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+.levels button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font-size:13px;cursor:pointer}
+.levels button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px;width:100%;max-width:760px;text-align:center}
+.target{font-size:72px;font-weight:700;letter-spacing:6px;min-height:92px;line-height:92px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.target .done{color:var(--ok)}
+.target .cur{border-bottom:5px solid var(--hit)}
+.target.shake{animation:sh .18s}
+@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.finger{height:22px;color:var(--soft);font-size:14px;margin:4px 0 12px}
+.stats{display:flex;justify-content:center;gap:22px;color:var(--soft);font-size:13px;margin-bottom:12px}
+.stats b{color:var(--ink);font-size:18px;display:block}
+.kb{display:inline-block;margin-top:6px}
+.row{display:flex;justify-content:center;gap:5px;margin-bottom:5px}
+.key{width:42px;height:42px;border-radius:8px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;color:var(--soft);position:relative}
+.key.home::after{content:"";position:absolute;bottom:5px;width:10px;height:2px;background:var(--soft);border-radius:2px}
+.key.next{background:var(--hit);color:#fff;border-color:var(--hit);transform:translateY(-2px);box-shadow:0 3px 0 #c98a22}
+.key.pressed{background:#eadfc8}
+.hint{color:var(--soft);font-size:12px;margin-top:14px;line-height:1.6}
+.btn{margin-top:10px;border:0;background:var(--ink);color:#fff;padding:9px 18px;border-radius:10px;font-size:14px;cursor:pointer}
+input.cap{position:absolute;opacity:0;pointer-events:none}
+@media(max-width:560px){.key{width:28px;height:36px;font-size:12px}.target{font-size:46px;letter-spacing:3px}}
+</style>
+</head>
+<body>
+<h1>敲敲键盘</h1>
+<div class="sub">一个字母一个字母来，敲对就过，敲错不扣分。慢慢来，手指会记住位置。</div>
+
+<div class="levels" id="levels"></div>
+
+<div class="stage">
+  <div class="target" id="target"></div>
+  <div class="finger" id="finger"></div>
+  <div class="stats">
+    <div><b id="sScore">0</b>敲对</div>
+    <div><b id="sStreak">0</b>连续</div>
+    <div><b id="sAcc">100%</b>准确率</div>
+    <div><b id="sSpeed">0</b>字/分</div>
+  </div>
+  <div class="kb" id="kb"></div>
+  <div class="hint">点一下页面再开始敲。小横线的 F 和 J 是食指的家，两只食指先放在那儿，其余手指自然放在旁边。<br>每一关敲满 20 个，可以换下一关，不着急。</div>
+  <button class="btn" id="again">重新开始本关</button>
+</div>
+<input class="cap" id="cap" autocomplete="off" autocapitalize="off">
+
+<script>
+const FINGERS={q:'左手小指',a:'左手小指',z:'左手小指',w:'左手无名指',s:'左手无名指',x:'左手无名指',e:'左手中指',d:'左手中指',c:'左手中指',r:'左手食指',f:'左手食指',v:'左手食指',t:'左手食指',g:'左手食指',b:'左手食指',y:'右手食指',h:'右手食指',n:'右手食指',u:'右手食指',j:'右手食指',m:'右手食指',i:'右手中指',k:'右手中指',o:'右手无名指',l:'右手无名指',p:'右手小指'};
+const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
+const LEVELS=[
+ {name:'1 中间一排',mode:'char',pool:'asdfjkl'},
+ {name:'2 加 g h',mode:'char',pool:'asdfghjkl'},
+ {name:'3 上面一排',mode:'char',pool:'qwertyuiop'},
+ {name:'4 下面一排',mode:'char',pool:'zxcvbnm'},
+ {name:'5 全部字母',mode:'char',pool:'abcdefghijklmnopqrstuvwxyz'},
+ {name:'6 短单词',mode:'word',pool:['cat','sun','moon','love','home','tea','bird','rain','book','star','sleep','warm','soft','door','nest','crow','song','kiss','dream','light']},
+ {name:'7 一句话',mode:'word',pool:['i am here','hello world','good night','see you soon','my little cat','right here','love you']}
+];
+let lv=0,target='',pos=0,score=0,streak=0,hits=0,tries=0,t0=0,goal=20;
+const $=id=>document.getElementById(id);
+function buildLevels(){const el=$('levels');el.innerHTML='';LEVELS.forEach((L,i)=>{const b=document.createElement('button');b.textContent=L.name;b.onclick=()=>{lv=i;reset();$('cap').focus()};if(i===lv)b.className='on';el.appendChild(b)})}
+function buildKb(){const el=$('kb');el.innerHTML='';ROWS.forEach((r,ri)=>{const d=document.createElement('div');d.className='row';d.style.marginLeft=[0,14,34][ri]+'px';[...r].forEach(c=>{const k=document.createElement('div');k.className='key'+('fj'.includes(c)?' home':'');k.dataset.k=c;k.textContent=c;d.appendChild(k)});el.appendChild(d)});const sp=document.createElement('div');sp.className='row';const s=document.createElement('div');s.className='key';s.dataset.k=' ';s.style.width='220px';s.textContent='空格（大拇指）';sp.appendChild(s);el.appendChild(sp)}
+function pick(){const L=LEVELS[lv];if(L.mode==='char'){let c;do{c=L.pool[Math.floor(Math.random()*L.pool.length)]}while(c===target&&L.pool.length>1);return c}
+ return L.pool[Math.floor(Math.random()*L.pool.length)]}
+function reset(){score=0;streak=0;hits=0;tries=0;t0=0;target=pick();pos=0;buildLevels();render();stats()}
+function render(){const t=$('target');let h='';[...target].forEach((c,i)=>{const ch=c===' '?'␣':c;h+=i<pos?`<span class="done">${ch}</span>`:i===pos?`<span class="cur">${ch}</span>`:`<span>${ch}</span>`});t.innerHTML=h;
+ const need=target[pos];document.querySelectorAll('.key').forEach(k=>k.classList.toggle('next',k.dataset.k===need));
+ $('finger').textContent=need===' '?'用大拇指敲空格':(FINGERS[need]?'用'+FINGERS[need]+'':'')}
+function stats(){$('sScore').textContent=score;$('sStreak').textContent=streak;$('sAcc').textContent=tries?Math.round(hits/tries*100)+'%':'100%';
+ const m=t0?(Date.now()-t0)/60000:0;$('sSpeed').textContent=m>0.02?Math.round(hits/m):0}
+function press(c){if(!t0)t0=Date.now();tries++;const k=document.querySelector(`.key[data-k="${c}"]`);if(k){k.classList.add('pressed');setTimeout(()=>k.classList.remove('pressed'),90)}
+ if(c===target[pos]){hits++;pos++;if(pos>=target.length){score++;streak++;target=pick();pos=0;if(score===goal){$('finger').textContent='本关 20 个敲完啦，可以换下一关，也可以接着玩。'}}}
+ else{streak=0;const t=$('target');t.classList.remove('shake');void t.offsetWidth;t.classList.add('shake')}
+ render();stats();if(score===goal&&pos===0)$('finger').textContent='本关 20 个敲完啦，可以换下一关，也可以接着玩。'}
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const c=e.key.length===1?e.key.toLowerCase():'';if(!c)return;if(!/[a-z ]/.test(c))return;e.preventDefault();press(c)});
+document.addEventListener('click',()=>$('cap').focus());
+$('again').onclick=reset;
+buildKb();reset();
+</script>
+</body>
+</html>
