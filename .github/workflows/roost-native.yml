@@ -73,6 +73,8 @@ jobs:
           rm -f raven-native/app/src/main/res/drawable/ic_notification.xml
           echo "新图标就位"
 
+      # 1219：桌面图标换成颜文字小乌鸦（屋檐、眯眼、尖嘴、扒窗沿的爪子；她和我一起定的）。
+      # 底稿在服务器 ~/raven-private/static/kao-icon-1219.py，线条参考了 Lucide（ISC）的画法，图案是自己画的。旧的画师图标存在同目录 old-1014/。
       - name: Generate launcher icon
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
