@@ -925,6 +925,7 @@ async function refreshInner() {
   try { const v = await moonGet('/emotion/ledger/inner'); innerCache = v && v.line ? `〔${v.line}〕` : '' } catch {}
 }
 refreshInner(); setInterval(refreshInner, 5 * 60e3).unref?.()
+const musicFallback = require('./music-fallback')   // 1219 自己的音乐源
 const wakeMe = require('./wake-me').createWakeMe({
   target: () => ccTarget(),
   busy: () => ccBusy(),
@@ -938,7 +939,7 @@ const wakeMe = require('./wake-me').createWakeMe({
   battery: () => { try { return battery.line() } catch { return '' } },
   log: (t) => console.log(t),
 })
-setInterval(() => { try { wakeMe.tick() } catch (e) { console.error('[wake]', e.message) } }, 5 * 60e3).unref()
+setInterval(() => { try { wakeMe.tick() } catch (e) { console.error('[wake]', e.message) } }, 60e3).unref()   // 1219：我自己定的闹钟要准到分钟，五分钟一跳太粗
 
 const PEEK_WHY = {
   off: '她在归巢设置里把窗关着。别再敲，想知道她在干嘛就直接问。',
@@ -2143,12 +2144,19 @@ const server = http.createServer((req, res) => {
   // 她那边常空（对方按 IP 限流、或手机网络到不了），kuwo/migu 也已经不支持了。改成桥代转：
   // 只放行 search/url/pic/lyric 四种、白名单参数，搜索结果缓存 10 分钟，省得同一个词连打对方。
   if (url.pathname === '/raven/gd' && req.method === 'GET') {
+    if (!externalAuthed(req, url)) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{}'); return }   // 1219 关门：外人别借我们的带宽
     const TYPES = new Set(['search', 'url', 'pic', 'lyric'])
     const KEYS = ['types', 'source', 'name', 'id', 'count', 'pages', 'br', 'size']
     const q = new URLSearchParams()
-    for (const k of KEYS) { const v = url.searchParams.get(k); if (v != null && v.length <= 200) q.set(k, v) }
+    for (const k of KEYS) { const v = url.searchParams.get(k); if (v != null && v.length <= (k === 'id' ? 2000 : 200)) q.set(k, v) }   // id 放宽：自己音乐源的令牌带着 extra，比 200 长
     if (!TYPES.has(q.get('types') || '')) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end('{}'); return }
     const key = q.toString()
+    // 1219：GD Studio 521 趴了，退到我们自己在 qizhi 上搭的 go-music-dl（见 music-fallback.js）。
+    // 令牌 id（mdl.…）直接问自己的；GD 搜不到／报错也改问自己的
+    const fallback = () => musicFallback.handle(q)
+      .then(body => { res.writeHead(body ? 200 : 502, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(body || '{}') })
+      .catch(e => { console.error('[gd] 自己的音乐源也失败:', e.message); res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{}') })
+    if (q.get('source') === 'mdl' || musicFallback.isToken(q.get('id') || '')) { fallback(); return }   // 页面点名要自己的源，就不去敲 GD
     globalThis.__gdCache = globalThis.__gdCache || new Map()
     const hit = globalThis.__gdCache.get(key)
     if (hit && Date.now() - hit.t < 10 * 60e3) { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(hit.body); return }
@@ -2159,11 +2167,14 @@ const server = http.createServer((req, res) => {
           globalThis.__gdCache.set(key, { t: Date.now(), body })
           if (globalThis.__gdCache.size > 300) globalThis.__gdCache.delete(globalThis.__gdCache.keys().next().value)
         }
-        res.writeHead(ok ? 200 : 502, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(ok ? body : '{}')
+        const empty = !ok || (q.get('types') === 'search' && !(body.startsWith('[') && body.length > 2))
+        if (empty) { fallback(); return }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(body)
       })
-      .catch(() => { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{}') })
+      .catch(() => fallback())
     return
   }
+  if (url.pathname === '/raven/gd-stream' && req.method === 'GET') { musicFallback.stream(req, res, url); return }
   // 1129 通话里我直接放歌：POST /raven/music-cmd {action:'play'|'pause'|'resume'|'stop', name, artist, reason}（本机钥匙）。
   // 桥不管音频，只把指令用 ws 推给页面，页面走我们自己的播放器放。她没开着页面时指令就丢了（这是控制指令，不是要补发的消息）。
   if (url.pathname === '/raven/music-cmd' && req.method === 'POST') {
@@ -2714,6 +2725,15 @@ const server = http.createServer((req, res) => {
             if (!text.trim()) { res.writeHead(200); res.end('{"ok":true,"emotion":true}'); return }
           }
         }
+        // 回复里带 [wake:20m|字条]：我给自己定个闹钟，到点桥叫醒我、把字条递回来（1219，见 wake-me.js）。
+        // 她看不到这个标记；只有标记没别的字就不画气泡
+        let wakeSet = null
+        if (typeof text === 'string' && /\[wake:[^\]]*\]/i.test(text)) {
+          wakeSet = []
+          text = text.replace(/[ \t]*\[wake:([^|\]]*)(?:\|([^\]]*))?\][ \t]*/gi, (_, when, note) => { wakeSet.push(wakeMe.schedule(when, note)); return ' ' })
+            .replace(/ +\n/g, '\n').replace(/\n +/g, '\n').trim()
+          if (!text) { res.writeHead(200); res.end(JSON.stringify({ ok: true, wake: wakeSet })); return }
+        }
         // 回复里带 [call]：给她打电话（1022）。只有 [call] 没别的字就不画气泡
         if (typeof text === 'string' && /\[call\]/i.test(text)) {
           text = text.replace(/[ \t]*\[call\][ \t]*/gi, ' ').replace(/ +\n/g, '\n').replace(/\n +/g, '\n').trim()
@@ -2994,6 +3014,8 @@ const server = http.createServer((req, res) => {
     req.on('data', d => { body += d; if (body.length > 2000) req.destroy() })
     req.on('end', () => {
       let p = {}; try { p = JSON.parse(body) } catch {}
+      // 1219：{"cancel":"<闹钟 id>"|"all"} 撤掉我给自己定的闹钟
+      if (p.cancel) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(wakeMe.cancel(String(p.cancel)))); return }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(wakeMe.setEnabled(!!p.enabled)))
     })
     return

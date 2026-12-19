@@ -2152,7 +2152,8 @@ const PURIFY_OPTS = {
    思路和接口照抄言叽的 MusicRoom / MiniPlayer / SongSearch，这里是单文件原生写法。 */
 // 1207 改走桥代转（她手机直连常搜不出）；kuwo、migu 对方已不支持，去掉
 const GD_API = '/raven/gd'
-const GD_SOURCES = ['netease', 'joox']
+// 1219：最后加 'mdl' = 我们自己在 qizhi 上搭的音乐源（桥 music-fallback.js）。网易云、JOOX 搜得到但放不出来时，轮到它
+const GD_SOURCES = ['netease', 'joox', 'mdl']
 const PLAY_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>'
 const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
 const BELL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
@@ -2166,7 +2167,8 @@ const fmtDur = s => (!s || !isFinite(s)) ? '0:00' : `${Math.floor(s / 60)}:${Str
 
 async function gdGet(params) {
   try {
-    const r = await fetch(`${GD_API}?${new URLSearchParams(params)}`)
+    // 1219 起 /raven/gd 要登录（不然外人能借我们的带宽听歌），带上归巢钥匙
+    const r = await fetch(`${GD_API}?${new URLSearchParams(params)}`, { headers: { Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || '') } })
     return r.ok ? await r.json() : null
   } catch { return null }
 }
