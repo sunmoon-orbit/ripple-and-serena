@@ -1838,6 +1838,7 @@
          格子里的按钮还是原来那几个 id，各自的点击照旧，只是换了地方。 -->
     <div id="attach-menu" hidden>
       <div class="tool"><button id="pick-photo" type="button" aria-label="照片"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 15l-4.5-4.5L8 19"/></svg></button><span>照片</span></div>
+      <div class="tool"><button id="take-photo" type="button" aria-label="拍照"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button><span>拍照</span></div>
       <div class="tool"><button id="pick-file" type="button" aria-label="文件"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></button><span>文件</span></div>
       <div class="tool"><button id="cal-btn" title="消息日历" aria-label="消息日历">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -1896,6 +1897,8 @@
       <!-- 1003：原来一个 input 写 accept="image/*,*/*"，安卓（尤其 app 壳）看到 image/* 就只开相册，PDF 之类选不了。
            照圆桌拆成两个入口：照片走相册，文件走文件管理器 -->
       <input type="file" id="image-input" style="display:none" accept="image/*" multiple>
+      <!-- 1219 她要的：在归巢里直接拍照（壳看到 capture 就开相机），拍完先预览，点 × 就不发 -->
+      <input type="file" id="camera-input" style="display:none" accept="image/*" capture="environment">
       <input type="file" id="file-input" style="display:none">
       <button id="sticker-btn" aria-label="贴图">🐦</button>
       <!-- 1018：按住说话的语音条（她：「我们归巢还没有我发语音的功能！」） -->
@@ -5143,6 +5146,7 @@ document.getElementById('attach-menu').addEventListener('click', e => {
 }, true)
 document.addEventListener('click', () => { document.getElementById('attach-menu').hidden = true })
 document.getElementById('pick-photo').addEventListener('click', () => { document.getElementById('attach-menu').hidden = true; openFilePicker(document.getElementById('image-input')) })
+document.getElementById('take-photo').addEventListener('click', () => { document.getElementById('attach-menu').hidden = true; openFilePicker(document.getElementById('camera-input')) })
 document.getElementById('pick-file').addEventListener('click', () => { document.getElementById('attach-menu').hidden = true; openFilePicker(document.getElementById('file-input')) })
 
 // --- 归巢通话：言叽式独立通话界面 ---
@@ -6529,7 +6533,7 @@ async function uploadOneAttach(picked) {
     const data = await res.json()
     if (!data.path) throw new Error()
     busy.remove()
-    pendingFiles.push({ name: data.name, path: data.path })
+    pendingFiles.push({ name: data.name, path: data.path, thumb: /^image\//.test(picked.type || '') ? URL.createObjectURL(file) : '' })
     renderAttachPreview()
   } catch (err) {
     busy.remove()
@@ -6545,6 +6549,7 @@ async function uploadOneAttach(picked) {
   }
 }
 document.getElementById('image-input').addEventListener('change', onAttachPicked)
+document.getElementById('camera-input').addEventListener('change', onAttachPicked)
 document.getElementById('file-input').addEventListener('change', onAttachPicked)
 
 function renderAttachPreview() {
@@ -6553,13 +6558,14 @@ function renderAttachPreview() {
   box.classList.add('show')
   box.innerHTML = pendingFiles.map((f, i) => `
     <div class="attach-chip">
-      <span>${f.name}</span>
+      ${f.thumb ? `<img src="${f.thumb}" alt="" style="display:block;max-width:120px;max-height:120px;border-radius:6px;margin:2px 0">` : `<span>${f.name}</span>`}
       <button onclick="removeAttach(${i})">×</button>
     </div>`).join('')
 }
 
 function removeAttach(i) {
-  pendingFiles.splice(i, 1)
+  const [gone] = pendingFiles.splice(i, 1)
+  if (gone?.thumb) URL.revokeObjectURL(gone.thumb)
   renderAttachPreview()
 }
 

@@ -29,12 +29,15 @@ class MainActivity : AppCompatActivity() {
     lateinit var mediaHelper: MediaNotificationHelper
     private lateinit var splash: FrameLayout
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraPhotoUri: Uri? = null
     private var pendingAudioPermission: PermissionRequest? = null
 
     companion object {
         // 正在前台、而且开着聊天页（/raven/ 或 index.html）：我打来的电话由网页弹，壳不响（1022）
         @Volatile var onChatPage = false
         private const val FILE_CHOOSER_CODE = 1001
+        private const val CAMERA_PHOTO_CODE = 1002
+        private const val CAMERA_PHOTO_PERM_CODE = 1003
         private const val NOTIFICATION_PERM_CODE = 1002
         private const val AUDIO_PERM_CODE = 1003
         // 阿颖装的 PWA 入口就是 home.html（0702 确认），原生壳保持一致
@@ -132,6 +135,12 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
+                // 1219 她要的「归巢里直接拍照」：页面 <input capture> 时直接开相机，不再绕去相册
+                if (params?.isCaptureEnabled == true && params.acceptTypes.any { it.startsWith("image") }) {
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                    else ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.CAMERA), CAMERA_PHOTO_PERM_CODE)
+                    return true
+                }
                 val intent = params?.createIntent() ?: return false
                 startActivityForResult(intent, FILE_CHOOSER_CODE)
                 return true
@@ -442,6 +451,14 @@ return [h(paper),h(tx),h(dm.length>=3?dm:tx),h(ac)].join(',')}catch(e){return nu
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PHOTO_PERM_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) openCamera()
+            else {
+                fileCallback?.onReceiveValue(null); fileCallback = null
+                Toast.makeText(this, "需要相机权限才能直接拍照", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == AUDIO_PERM_CODE) {
             val request = pendingAudioPermission
             pendingAudioPermission = null
@@ -455,9 +472,35 @@ return [h(paper),h(tx),h(dm.length>=3?dm:tx),h(ac)].join(',')}catch(e){return nu
         }
     }
 
+    // 拍照存进 cache/camera/，用 FileProvider 交给相机；拍完把这个地址交回页面
+    @Suppress("DEPRECATION")
+    private fun openCamera() {
+        try {
+            val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+            dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L }?.forEach { it.delete() }
+            val file = java.io.File(dir, "photo-${System.currentTimeMillis()}.jpg")
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            cameraPhotoUri = uri
+            val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivityForResult(intent, CAMERA_PHOTO_CODE)
+        } catch (e: Exception) {
+            fileCallback?.onReceiveValue(null); fileCallback = null
+            Toast.makeText(this, "相机没打开：${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CAMERA_PHOTO_CODE) {
+            val uri = cameraPhotoUri
+            cameraPhotoUri = null
+            fileCallback?.onReceiveValue(if (resultCode == RESULT_OK && uri != null) arrayOf(uri) else null)
+            fileCallback = null
+            return
+        }
         if (requestCode == FILE_CHOOSER_CODE) {
             // 多选（贴图架的 <input multiple>）时系统把图放在 ClipData 里，parseResult 只读 data.data，会拿到 null（1015 她传贴图什么都没收到）
             val clip = data?.clipData
