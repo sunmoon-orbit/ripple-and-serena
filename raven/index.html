@@ -677,6 +677,25 @@
   #looks-box { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.38); display: flex; align-items: center; justify-content: center; padding: 16px; }
   #looks-box[hidden] { display: none; }
   #looks-card { width: min(380px, 100%); max-height: 86vh; overflow-y: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 18px 16px 14px; box-shadow: 0 16px 44px rgba(0,0,0,.3); font-size: 14px; line-height: 1.6; }
+  /* 1220 外观：背景、主题、头像、气泡、调色原来散在加号里好几格，并成一张折叠的卡（她：「工具栏真的好乱」）；装修方案还是单独一格 */
+  #look-hub { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.38); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #look-hub[hidden] { display: none; }
+  #look-hub-card { width: min(380px, 100%); max-height: 86vh; overflow-y: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 16px 14px 12px; box-shadow: 0 16px 44px rgba(0,0,0,.3); font-size: 13.5px; }
+  #look-hub-card .lh-title { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
+  #look-hub-card .lh-title b { font-size: 15px; }
+  #look-hub-card .lh-x { border: 0; background: transparent; color: var(--text-dim); font-size: 13px; padding: 4px 8px; cursor: pointer; }
+  .lh-row { border-top: 1px solid var(--border); }
+  .lh-head { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); padding: 12px 2px; font-size: 14px; cursor: pointer; text-align: left; }
+  .lh-head .lh-name { font-weight: 600; min-width: 3em; }
+  .lh-head .lh-now { flex: 1; color: var(--text-dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-head .lh-caret { color: var(--text-dim); font-size: 12px; transition: transform .15s; }
+  .lh-row.open .lh-caret { transform: rotate(90deg); }
+  .lh-body { display: none; padding: 0 2px 12px; }
+  .lh-row.open .lh-body { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .lh-body button { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 999px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+  .lh-size { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .lh-size input { flex: 1; min-width: 80px; accent-color: var(--accent); }
+  .lh-size img { width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--avatar-radius); object-fit: cover; border: 1.5px solid rgba(179,156,120,.3); flex-shrink: 0; }
   #looks-card b { font-size: 15px; } #looks-card p { margin: 6px 0 10px; font-size: 12.5px; color: var(--text-dim); }
   .looks-new { display: flex; gap: 8px; margin-bottom: 12px; }
   #dw-bg { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
@@ -1748,6 +1767,18 @@
       <div id="wake-now"></div>
       <div class="rewind-acts"><button id="wake-toggle" type="button"></button><button id="wake-close" type="button">好</button></div>
     </div></div>
+    <div id="look-hub" hidden><div id="look-hub-card">
+      <div class="lh-title"><b>外观</b><button class="lh-x" type="button" id="lh-close">关掉</button></div>
+      <div class="lh-row" data-k="theme"><button class="lh-head" type="button"><span class="lh-name">主题</span><span class="lh-now" id="lh-theme-now"></span><span class="lh-caret">›</span></button>
+        <div class="lh-body"><button type="button" id="lh-theme-next">换下一个主题</button></div></div>
+      <div class="lh-row" data-k="bg"><button class="lh-head" type="button"><span class="lh-name">背景</span><span class="lh-now" id="lh-bg-now"></span><span class="lh-caret">›</span></button>
+        <div class="lh-body"><button type="button" id="lh-bg-pick">选择图片</button><button type="button" id="lh-bg-fit"></button><button type="button" id="lh-bg-clear">恢复纯色</button></div></div>
+      <div class="lh-row" data-k="avatar"><button class="lh-head" type="button"><span class="lh-name">头像</span><span class="lh-now" id="lh-av-now"></span><span class="lh-caret">›</span></button>
+        <div class="lh-body"><button type="button" id="lh-av-shape"></button>
+          <div class="lh-size"><span>大小</span><input type="range" id="lh-av-size" min="28" max="60" step="2" aria-label="头像大小"><img id="lh-av-preview" alt=""></div></div></div>
+      <div class="lh-row" data-k="bubble"><button class="lh-head" type="button"><span class="lh-name">气泡</span><span class="lh-now" id="lh-bub-now"></span><span class="lh-caret">›</span></button>
+        <div class="lh-body"><button type="button" id="lh-pal">调色盘：颜色、文字色、气泡方圆</button><button type="button" id="lh-decor">装扮：气泡与挂件</button></div></div>
+    </div></div>
     <div id="looks-box" hidden><div id="looks-card">
       <b>装修方案</b>
       <p>把现在这一套（主题、调色、壁纸、头像、气泡圆角）存个名字，以后点「换上」就回来。存在服务器上，换手机也在。</p>
@@ -1853,15 +1884,16 @@
           <rect x="9" y="15" width="2" height="2" rx=".4" fill="currentColor" stroke="none"/>
         </svg>
       </button><span>日历</span></div>
-      <div class="tool"><button id="bg-btn" title="聊天背景" aria-label="聊天背景">
+      <div class="tool"><button id="look-hub-btn" type="button" aria-label="外观"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H16a5 5 0 0 0 5-5c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button><span>外观</span></div>
+      <div class="tool" hidden><button id="bg-btn" title="聊天背景" aria-label="聊天背景">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2"/>
           <circle cx="8.5" cy="8.5" r="1.5"/>
           <polyline points="21 15 16 10 5 21"/>
         </svg>
       </button><span>背景</span></div>
-      <div class="tool"><button id="theme-btn" title="切换主题" aria-label="切换主题"></button><span>主题</span></div>
-      <div class="tool"><button id="palette-btn" type="button" aria-label="调色"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H16a5 5 0 0 0 5-5c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button><span>调色</span></div>
+      <div class="tool" hidden><button id="theme-btn" title="切换主题" aria-label="切换主题"></button><span>主题</span></div>
+      <div class="tool" hidden><button id="palette-btn" type="button" aria-label="调色"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H16a5 5 0 0 0 5-5c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button><span>调色</span></div>
       <div class="tool"><button id="looks-btn" type="button" aria-label="装修方案"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></button><span>装修</span></div>
       <!-- 1201 她：小窗样式「放到设置里，外观设置里不好吗」——跟主题、背景放一起 -->
       <div class="tool"><button id="call-pipstyle" type="button" aria-label="通话小窗样式"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="16" cy="14" r="3"/></svg></button><span id="pipstyle-label">小窗·方框</span></div>
@@ -7052,6 +7084,45 @@ document.getElementById('avatar-size-range').addEventListener('input', (e) => {
   applyAvatarStyle()
 })
 applyAvatarStyle()
+
+// --- 外观（1220）：把背景、主题、头像、气泡、调色并到一张折叠卡里，每行只显示名字和现在用的是什么，点哪行展开哪行。
+// 里面的按钮都是替身：点一下就去点原来那几个按钮，原来的逻辑一点没动，原来的几格在加号里藏起来了。
+;(() => {
+  const $ = (id) => document.getElementById(id)
+  const hub = $('look-hub')
+  if (!hub) return
+  function paintHub() {
+    $('lh-theme-now').textContent = THEME_NAMES[currentTheme] || ''
+    $('lh-bg-now').textContent = (localStorage.getItem(BG_KEY) ? '有图' : '纯色') + (localStorage.getItem(BG_KEY) ? (bgFit === 'contain' ? ' · 完整图片' : ' · 铺满') : '')
+    $('lh-bg-fit').textContent = bgFit === 'contain' ? '显示方式：完整图片（点此铺满）' : '显示方式：铺满背景（点此完整）'
+    const sq = localStorage.getItem(AV_SHAPE_KEY) === 'square'
+    const size = parseInt(localStorage.getItem(AV_SIZE_KEY)) || 40
+    $('lh-av-now').textContent = (sq ? '方形' : '圆形') + ' · ' + size
+    $('lh-av-shape').textContent = sq ? '头像：方形（点此换圆形）' : '头像：圆形（点此换方形）'
+    $('lh-av-size').value = size
+    $('lh-av-preview').src = localStorage.getItem('raven-avatar') || '/raven/avatar-ripple.svg'
+    $('lh-bub-now').textContent = '颜色 · 方圆 · 挂件'
+  }
+  $('look-hub-btn').addEventListener('click', (e) => { e.stopPropagation(); paintHub(); hub.hidden = false })
+  $('lh-close').addEventListener('click', () => { hub.hidden = true })
+  hub.addEventListener('click', (e) => { if (e.target === hub) hub.hidden = true })
+  hub.querySelectorAll('.lh-head').forEach((h) => h.addEventListener('click', () => {
+    const row = h.parentElement, was = row.classList.contains('open')
+    hub.querySelectorAll('.lh-row.open').forEach((r) => r.classList.remove('open'))
+    if (!was) row.classList.add('open')
+  }))
+  $('lh-theme-next').addEventListener('click', () => { $('theme-btn').click(); paintHub() })
+  $('lh-bg-pick').addEventListener('click', () => { hub.hidden = true; $('bg-upload-btn').click() })
+  $('lh-bg-fit').addEventListener('click', () => { $('bg-fit-btn').click(); paintHub() })
+  $('lh-bg-clear').addEventListener('click', () => { $('bg-clear-btn').click(); paintHub() })
+  $('lh-av-shape').addEventListener('click', () => { $('avatar-shape-btn').click(); paintHub() })
+  $('lh-av-size').addEventListener('input', (e) => {
+    const r = $('avatar-size-range'); r.value = e.target.value
+    r.dispatchEvent(new Event('input', { bubbles: true })); paintHub()
+  })
+  $('lh-pal').addEventListener('click', () => { hub.hidden = true; $('palette-btn').click() })
+  $('lh-decor').addEventListener('click', () => { hub.hidden = true; openFrame('/raven/decor.html', '装扮') })
+})()
 
 // --- 搬家：导出/导入本机数据 ---
 // 归巢的聊天记录、便签、待办、头像、主题全在 localStorage 里，卸载 app 或者
