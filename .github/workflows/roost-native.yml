@@ -73,6 +73,7 @@ jobs:
           rm -f raven-native/app/src/main/res/drawable/ic_notification.xml
           echo "新图标就位"
 
+      # 1220 中午：她嫌剪影乌鸦在通知栏里乱，换回橙底双气泡的老图标和旧通知图标（剪影那版存在 static/old-sil-1219/、native-res-sil-1219/）。
       # 1219 晚：桌面图标和通知小图标都换成剪影乌鸦（站在树枝上、弯嘴；底色 #f4f7f8，偏冷带一点蓝），她挑的。
       # 图是自己画的（底稿 ~/raven-private/static/sil-icon-1219.py）。下午那版颜文字小乌鸦存在 static/old-kao-1219/，更早的画师图标在 old-1014/，旧通知图标在 native-res-old-1219/。
       - name: Generate launcher icon
