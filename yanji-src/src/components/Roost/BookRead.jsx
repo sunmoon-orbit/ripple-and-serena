@@ -653,7 +653,8 @@ export default function BookRead({ onClose }) {
     arr[k] = parts.join('\n')
     const before = chapter.alt
     setChapter((prev) => ({ ...prev, alt: arr }))
-    setAltEdit(arr[k] ? { k } : null)
+    // 1220：挪完跟着那段英文走，亮的换成它的新搭档，马上看得出对没对
+    setAltEdit({ k: k + (dir < 0 ? -1 : 1) })
     try { await saveBookChapterAlt(cfg, active.id, chapter.idx, arr) } catch {
       setChapter((prev) => ({ ...prev, alt: before }))
       showToast('没存上，再试一次', 'error')
@@ -1392,6 +1393,10 @@ export default function BookRead({ onClose }) {
   const paraEndList = chapter && viewLang === 'both' ? paragraphEnds(chapter.content) : []
   const paraEndIdx = new Map(paraEndList.map((e, k) => [e, k]))
   const segs = chapter ? buildSegments(chapter.content, annos, paraEndList) : []
+  // 1220：点了某格英文，它挂着的那段中文亮一层底色，看得出谁跟谁是一对（她：「我不能理解他分的是哪个尾巴」）
+  const pairFrom = altEdit && paraEndList.length ? (altEdit.k > 0 ? paraEndList[altEdit.k - 1] : 0) : -1
+  const pairTo = altEdit && paraEndList.length ? paraEndList[altEdit.k] ?? -1 : -1
+  const inPair = (s) => pairTo >= 0 && s.start >= pairFrom && s.start < pairTo && s.text.trim()
   const renderSegs = (paged) => segs.map((s) => {
     const k = paraEndIdx.get(s.start + s.text.length)
     const alt = k != null && altArr[k] ? (
@@ -1405,11 +1410,11 @@ export default function BookRead({ onClose }) {
     const body = s.annos.length ? (
       <mark
         key={s.start}
-        className="bookread-mark"
+        className={'bookread-mark' + (inPair(s) ? ' bookread-pair-on' : '')}
         style={{ backgroundColor: (COLOR_HEX[s.annos[0].color] || '#f5d76e') + '66', borderBottom: `2px solid ${COLOR_HEX[s.annos[0].color] || '#f5d76e'}` }}
         onClick={(event) => { if (paged) event.stopPropagation(); jumpToAnno(s.annos[0].id) }}
       >{s.text}</mark>
-    ) : <span key={s.start}>{s.text}</span>
+    ) : <span key={s.start} className={inPair(s) ? 'bookread-pair-on' : undefined}>{s.text}</span>
     return alt ? [body, alt] : body
   })
   const englishOnly = viewLang === 'en'
@@ -1470,9 +1475,14 @@ export default function BookRead({ onClose }) {
               </div>
               {altEdit && (
                 <div className="bookread-alt-bar" onClick={(e) => e.stopPropagation()}>
-                  <span>这段英文配错了？</span>
-                  <button onClick={() => moveAlt(-1)}>↑ 头一段挪给上面</button>
-                  <button onClick={() => moveAlt(1)}>↓ 末一段挪给下面</button>
+                  <span>{(() => {
+                    const n = String(altArr?.[altEdit.k] || '').split('\n').filter(Boolean).length
+                    return n > 1
+                      ? `亮着的中文配了这 ${n} 段英文。不对就挪：↑ 把第一段给上一段中文，↓ 把最后一段给下一段中文`
+                      : '亮着的中文配的是这段英文。不对就挪到上一段或下一段中文底下'
+                  })()}</span>
+                  <button onClick={() => moveAlt(-1)}>↑ 归上一段</button>
+                  <button onClick={() => moveAlt(1)}>↓ 归下一段</button>
                   <button onClick={() => setAltEdit(null)}>好了</button>
                 </div>
               )}
