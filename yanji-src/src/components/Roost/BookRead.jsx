@@ -173,6 +173,8 @@ export default function BookRead({ onClose }) {
   const [loading, setLoading] = useState(false)
   const [pending, setPending] = useState(null)  // 选中待批注 {start,end,quote}
   const [composing, setComposing] = useState(false)
+  const pendingRef = useRef(null)
+  pendingRef.current = pending
   const [annoColor, setAnnoColor] = useState('yellow')
   // 1130 她：划错了（选区莫名拉了好几页），想改范围和批注，误删了就找不回那一句在哪
   const [editAnno, setEditAnno] = useState(null)   // {id, note, color, quote}
@@ -618,6 +620,8 @@ export default function BookRead({ onClose }) {
       if (textRef.current?.dataset.lang === 'en') { setPending(null); return } // 只英文时没有中文偏移，不划线
       const sel = window.getSelection()
       const el = textRef.current
+      // 1221：点英文「选这段」造出来的待批注不是真选区，别被「选区空了」清掉
+      if (pendingRef.current?.fromAlt && (!sel || sel.isCollapsed)) return
       if (!el || !sel || sel.rangeCount === 0 || sel.isCollapsed) { setPending(null); return }
       const range = sel.getRangeAt(0)
       if (!el.contains(range.commonAncestorContainer)) { setPending(null); return }
@@ -667,7 +671,7 @@ export default function BookRead({ onClose }) {
   async function submitAnno() {
     if (!pending || annoBusy.current) return
     // 1130：她只点了中间一小句，结果前后好几页都被划上了。选得特别长先问一句
-    if (pending.quote.length > 300 && !window.confirm(`这次选了 ${pending.quote.length} 个字，可能选歪了。确定都划上吗？`)) return
+    if (!pending.fromAlt && pending.quote.length > 300 && !window.confirm(`这次选了 ${pending.quote.length} 个字，可能选歪了。确定都划上吗？`)) return
     annoBusy.current = true; setAnnoSaving(true)
     const slow = setTimeout(() => showToast('网有点慢，还在存，别再点啦'), 15000)
     try {
@@ -1481,6 +1485,12 @@ export default function BookRead({ onClose }) {
                       ? `亮着的中文配了这 ${n} 段英文。不对就挪：↑ 把第一段给上一段中文，↓ 把最后一段给下一段中文`
                       : '亮着的中文配的是这段英文。不对就挪到上一段或下一段中文底下'
                   })()}</span>
+                  <button onClick={() => {
+                    const en = String(altArr?.[altEdit.k] || '').trim()
+                    if (!en || pairTo < 0) return
+                    setPending({ start: pairFrom, end: pairTo, quote: en, fromAlt: true, above: false })
+                    setAltEdit(null)
+                  }}>划线／做摘卡</button>
                   <button onClick={() => moveAlt(-1)}>↑ 归上一段</button>
                   <button onClick={() => moveAlt(1)}>↓ 归下一段</button>
                   <button onClick={() => setAltEdit(null)}>好了</button>
@@ -1703,7 +1713,7 @@ export default function BookRead({ onClose }) {
         {/* 选中文字 → 浮出划线入口 */}
         {pending && !composing && (
           <div className={`bookread-pending${pending.above ? ' bookread-pending-above' : ''}`} onPointerDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
-            <span className="bookread-pending-quote">「{pending.quote.length > 24 ? pending.quote.slice(0, 24) + '…' : pending.quote}」{pending.quote.length > 300 ? `（选了 ${pending.quote.length} 字，可能选歪了）` : ''}</span>
+            <span className="bookread-pending-quote">「{pending.quote.length > 24 ? pending.quote.slice(0, 24) + '…' : pending.quote}」{pending.quote.length > 300 && !pending.fromAlt ? `（选了 ${pending.quote.length} 字，可能选歪了）` : ''}</span>
             {reRange ? (
               <div className="bookread-pending-actions">
                 <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setReRange(null); setPending(null); window.getSelection()?.removeAllRanges() }}>不改了</button>
