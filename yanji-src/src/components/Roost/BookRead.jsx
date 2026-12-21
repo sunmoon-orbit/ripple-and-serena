@@ -1401,6 +1401,17 @@ export default function BookRead({ onClose }) {
   const pairFrom = altEdit && paraEndList.length ? (altEdit.k > 0 ? paraEndList[altEdit.k - 1] : 0) : -1
   const pairTo = altEdit && paraEndList.length ? paraEndList[altEdit.k] ?? -1 : -1
   const inPair = (s) => pairTo >= 0 && s.start >= pairFrom && s.start < pairTo && s.text.trim()
+  // 1221：一句话被译者拆成上下两段时，英文也跟着拆开了；「＋上一段／＋下一段」把相邻的英文并成一条，划线范围同步盖住对应的中文
+  function extendAlt(dir) {
+    if (!pending?.fromAlt || !altArr) return
+    let k0 = pending.k0, k1 = pending.k1
+    if (dir < 0) k0 = Math.max(0, k0 - 1); else k1 = Math.min(paraEndList.length - 1, k1 + 1)
+    const quote = altArr.slice(k0, k1 + 1).filter(Boolean).join(' ').trim()
+    const start = k0 > 0 ? paraEndList[k0 - 1] : 0
+    const end = paraEndList[k1]
+    if (!quote || end == null) return
+    setPending({ ...pending, k0, k1, start, end, quote })
+  }
   const renderSegs = (paged) => segs.map((s) => {
     const k = paraEndIdx.get(s.start + s.text.length)
     const alt = k != null && altArr[k] ? (
@@ -1488,7 +1499,7 @@ export default function BookRead({ onClose }) {
                   <button onClick={() => {
                     const en = String(altArr?.[altEdit.k] || '').trim()
                     if (!en || pairTo < 0) return
-                    setPending({ start: pairFrom, end: pairTo, quote: en, fromAlt: true, above: false })
+                    setPending({ start: pairFrom, end: pairTo, quote: en, fromAlt: true, k0: altEdit.k, k1: altEdit.k, above: false })
                     setAltEdit(null)
                   }}>划线／做摘卡</button>
                   <button onClick={() => moveAlt(-1)}>↑ 归上一段</button>
@@ -1721,6 +1732,10 @@ export default function BookRead({ onClose }) {
               </div>
             ) : (
             <div className="bookread-pending-actions">
+              {pending.fromAlt && (<>
+                <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => extendAlt(-1)}>＋上一段</button>
+                <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => extendAlt(1)}>＋下一段</button>
+              </>)}
               <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setPending(null); window.getSelection()?.removeAllRanges() }}>取消</button>
               <button className="roost-btn roost-btn-ghost roost-btn-sm" disabled={savingCard} onClick={() => openExcerptCard(pending.quote)}>书摘卡</button>
               <button className="roost-btn roost-btn-sm" onClick={() => setComposing(true)}>划线批注</button>
