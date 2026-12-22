@@ -522,7 +522,8 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .splash-stage2 { position: relative; perspective: 420px; }
 
 /* 外层管下落，内层管钟摆摇曳——嵌套起来就是羽毛的飘法 */
-.feather-fall {
+/* 1222 21:37 她：「涟漪的第1圈还是盖住了羽毛」——羽毛压在水波和墨上面，在正中化开 */
+.feather-fall { position: relative; z-index: 2;
   animation: feather-fall 2.35s cubic-bezier(.5,.08,.65,.9) forwards;
 }
 .feather-fall { transform-style: preserve-3d; }
@@ -608,7 +609,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 /* 羽毛触水后边缘被水流扭散（滤镜里的 animate 从 2.3s 起把位移加大） */
 .feather-flutter { filter: url(#ink-bleed); }
 /* 落水点晕开的淡墨：几团软墨各自往不同方向慢慢扩、漂、变淡；外面套噪声位移，边缘成一缕缕 */
-.ink-set { position: absolute; left: 50%; bottom: 18px; width: 0; height: 0; filter: url(#ink-cloud); }
+.ink-set { opacity: 0; animation: ink-show 0.2s linear 2.3s forwards; z-index: 1; position: absolute; left: 50%; bottom: 18px; width: 0; height: 0; filter: url(#ink-cloud); }
 .ink-set i {
   position: absolute; left: 0; top: 0; width: 22px; height: 12px;
   border-radius: 50%;
@@ -621,6 +622,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .ink-set i:nth-child(3) { --dx: -20px; --dy: -7px; --s: 2.8; animation-delay: 2.65s; }
 .ink-set i:nth-child(4) { --dx: 10px;  --dy: 8px;  --s: 3.6; animation-delay: 2.8s; }
 .ink-set i:nth-child(5) { --dx: -2px;  --dy: -12px; --s: 2.4; animation-delay: 3.0s; }
+@keyframes ink-show { to { opacity: 1; } }
 @keyframes ink-bloom {
   0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
   18%  { opacity: 0.75; }
@@ -631,7 +633,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 /* 落水点的涟漪：三圈椭圆环先后荡开（椭圆=贴着水面看的透视） */
 /* 1222 她：「羽毛画在太后面了，所以会被挡住」——圆心原来在羽毛框的底边，羽毛看着落在最远那圈的后沿上。
    圆心挪到羽毛中间偏下（羽管落水的地方），羽毛落在水波正中 */
-.ripple-set { position: absolute; left: 50%; bottom: 18px; width: 0; height: 0; }
+.ripple-set { z-index: 0; position: absolute; left: 50%; bottom: 18px; width: 0; height: 0; }
 .ripple-set i {
   /* 1222 21:27 她：「水波纹再自然一点」。一圈细线像画上去的；真水波是一道暗的波谷挨着一道亮的波峰，
      越往外越宽越淡。所以每圈画成一条软带：里侧一抹暗、外侧一抹亮，边缘都是渐变，没有硬线。
