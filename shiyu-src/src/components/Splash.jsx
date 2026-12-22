@@ -62,8 +62,24 @@ export default function Splash({ onLeave, onDone }) {
             </div>
           </div>
         </div>
+        {/* 1222 她：「羽毛像墨一样晕开」。落水点晕出的几团淡墨（ink-set），
+            和羽毛本身被水流扭散的滤镜（#ink-bleed：噪声位移，触水后从 0 慢慢加大） */}
+        <div className="ink-set" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         {/* 落水点荡开的三圈涟漪 */}
         <div className="ripple-set" aria-hidden="true"><i /><i /><i /></div>
+        <svg className="ink-defs" aria-hidden="true" width="0" height="0">
+          <filter id="ink-bleed" x="-60%" y="-60%" width="220%" height="220%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G">
+              <animate attributeName="scale" values="0;6;26" keyTimes="0;0.25;1" begin="2.3s" dur="2.3s" fill="freeze" />
+            </feDisplacementMap>
+          </filter>
+          <filter id="ink-cloud" x="-80%" y="-80%" width="260%" height="260%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="3" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="34" xChannelSelector="R" yChannelSelector="G" />
+            <feGaussianBlur stdDeviation="1.6" />
+          </filter>
+        </svg>
       </div>
       <div className="splash2-title">{APP.name}</div>
       <div className="splash2-sub">{APP.english}</div>
