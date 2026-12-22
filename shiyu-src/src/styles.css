@@ -519,15 +519,17 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 }
 .splash2.leaving { opacity: 0; pointer-events: none; }
 
-.splash-stage2 { position: relative; }
+.splash-stage2 { position: relative; perspective: 420px; }
 
 /* 外层管下落，内层管钟摆摇曳——嵌套起来就是羽毛的飘法 */
 .feather-fall {
   animation: feather-fall 2.35s cubic-bezier(.5,.08,.65,.9) forwards;
 }
+.feather-fall { transform-style: preserve-3d; }
 .feather-sway {
   animation: feather-sway 2.35s ease-in-out forwards;
   transform-origin: 50% 18%;
+  transform-style: preserve-3d;
 }
 .feather-svg {
   width: 52px; height: 52px; color: var(--ink); display: block;
@@ -537,9 +539,12 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   transform-origin: 50% 100%;
   animation: feather-melt 0.55s ease-in 2.3s forwards;
 }
-.feather-vane { filter: blur(0.1px); }
-.feather-shaft { stroke-width: 1.65; opacity: 0.84; }
-.feather-shine { stroke-width: 0.48; opacity: 0.34; }
+.feather-vane { filter: blur(0.15px); }
+.feather-barbs { stroke-width: 0.22; opacity: 0.28; }
+.feather-wisps { stroke-width: 0.32; opacity: 0.55; }
+.feather-down { stroke-width: 0.3; opacity: 0.42; }
+.feather-shaft { stroke-width: 1.5; opacity: 0.88; }
+.feather-shine { stroke-width: 0.45; opacity: 0.34; }
 .feather-body {
   transform-box: fill-box;
   transform-origin: 13% 88%;
@@ -555,15 +560,17 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   0%   { transform: translateY(-58vh); }
   100% { transform: translateY(0); }
 }
-/* 摆幅逐渐收小的左右摇曳，落水前已近水平 */
+/* 摆幅逐渐收小的左右摇曳。1222：加了翻身（rotateY）和前后点头（rotateX）——
+   只在平面里转像剪纸在晃，真羽毛每摆一下都会侧过身去、露出窄窄的边，再翻回来 */
 @keyframes feather-sway {
-  0%   { transform: translateX(4px) rotate(-2deg); }
-  16%  { transform: translateX(-44px) rotate(-24deg); }
-  38%  { transform: translateX(40px) rotate(22deg); }
-  60%  { transform: translateX(-28px) rotate(-15deg); }
-  78%  { transform: translateX(16px) rotate(11deg); }
-  92%  { transform: translateX(-5px) rotate(2deg); }
-  100% { transform: translateX(0) rotate(8deg); }
+  0%   { transform: translateX(4px) rotate(-2deg) rotateY(0deg) rotateX(10deg); }
+  16%  { transform: translateX(-44px) rotate(-24deg) rotateY(52deg) rotateX(-8deg); }
+  27%  { transform: translateX(-6px) rotate(-2deg) rotateY(8deg) rotateX(4deg); }
+  38%  { transform: translateX(40px) rotate(22deg) rotateY(-46deg) rotateX(12deg); }
+  60%  { transform: translateX(-28px) rotate(-15deg) rotateY(36deg) rotateX(-6deg); }
+  78%  { transform: translateX(16px) rotate(11deg) rotateY(-22deg) rotateX(5deg); }
+  92%  { transform: translateX(-5px) rotate(2deg) rotateY(8deg) rotateX(-2deg); }
+  100% { transform: translateX(0) rotate(8deg) rotateY(0deg) rotateX(0deg); }
 }
 @keyframes feather-melt {
   0%   { transform: scaleY(1) scaleX(1); opacity: 1; filter: blur(0); }
