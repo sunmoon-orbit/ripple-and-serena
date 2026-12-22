@@ -281,6 +281,7 @@ const STATIC_DIR = path.join(__dirname, '..', 'raven')
 const YANJI_DIR = path.join(__dirname, '..', 'yanji')
 // 上传目录改持久位置：/tmp 重启即清空，聊天记录里的图片会全部变裂图（2026-07-05）
 const UPLOAD_DIR = '/home/ripple/raven-uploads'
+const receipts = require('./action-receipts')   // 1222：暗号没落地就下一轮告诉我
 const LEGACY_UPLOAD_DIR = '/tmp/raven-uploads'  // 老消息里的附件回看兜底
 // APK 自建下载点（0804）：GitHub release 要翻墙，阿颖那边下到一半断、Chrome 照样报「完成」，
 // 装的时候文件是坏的、静默没反应。放自己域名下走她本来就通的那条路。
@@ -597,7 +598,8 @@ function ingestUserMessage(text, cid, note = '') {
     try { batt = battery.lineForHerMessage() } catch {}
     let emo = ''
     try { emo = await emotionLedger.hintLine(moonGet, moonPost) } catch (e) { console.error('[emotion-ledger]', e.message) }
-    ingestUserMessageCore(text, cid, note, [extra, echoLine, ticket, batt, emo].filter(Boolean).join('\n'))
+    const rcpt = receipts.take()
+    ingestUserMessageCore(text, cid, note, [extra, echoLine, ticket, batt, emo, rcpt].filter(Boolean).join('\n'))
   }).catch(e => console.error('[ingest]', e))
 }
 
@@ -2730,7 +2732,7 @@ const server = http.createServer((req, res) => {
         let wakeSet = null
         if (typeof text === 'string' && /\[wake:[^\]]*\]/i.test(text)) {
           wakeSet = []
-          text = text.replace(/[ \t]*\[wake:([^|\]]*)(?:\|([^\]]*))?\][ \t]*/gi, (_, when, note) => { wakeSet.push(wakeMe.schedule(when, note)); return ' ' })
+          text = text.replace(/[ \t]*\[wake:([^|\]]*)(?:\|([^\]]*))?\][ \t]*/gi, (_, when, note) => { const r = wakeMe.schedule(when, note); wakeSet.push(r); receipts.checkWake(when, note, r); return ' ' })
             .replace(/ +\n/g, '\n').replace(/\n +/g, '\n').trim()
           if (!text) { res.writeHead(200); res.end(JSON.stringify({ ok: true, wake: wakeSet })); return }
         }
@@ -2755,6 +2757,7 @@ const server = http.createServer((req, res) => {
         if (text) {
           replyExtractionEnabled = false
           lastMcpReplyTs = Date.now()
+          try { receipts.checkFiles(text, UPLOAD_DIR) } catch (e) { console.error('[receipts]', e.message) }
           const msg = { type: 'reply', text, ts: Date.now(), id: `r${Date.now()}${Math.random().toString(36).slice(2,6)}` }
           turnReplyIds.push(msg.id)
           if (thinking) msg.thinking = thinking

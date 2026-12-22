@@ -173,7 +173,7 @@ function createWakeMe(deps) {
     const st = load()
     st.alarms = (st.alarms || []).sort((a, b) => a.at - b.at)
     if (st.alarms.length >= MAX_ALARMS) { deps.log('[wake] 闹钟没定上：已经挂了 3 个'); return { ok: false, error: '已经挂了 3 个' } }
-    const a = { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, setAt: Date.now(), note: String(note || '').trim().slice(0, 80) }
+    const a = { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, setAt: Date.now(), note: String(note || '').trim().slice(0, 160) }   // 1222：80 字老把字条截掉一半，放到 160
     st.alarms.push(a); st.alarms.sort((x, y) => x.at - y.at); save(st)
     deps.log(`[wake] 我给自己定了 ${bjHm(a.at)} 的闹钟：${a.note}`)
     return { ok: true, ...a, hm: bjHm(a.at) }
