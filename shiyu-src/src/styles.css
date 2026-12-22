@@ -537,7 +537,12 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 8%, transparent));
   /* 触水化开：落地一瞬向下塌成一滴液体，融进水面 */
   transform-origin: 50% 100%;
-  animation: feather-melt 0.8s cubic-bezier(.3,.5,.4,1) 2.3s forwards;
+  /* 1222 21:24 她的预想：「从接触水面的地方开始一点点变淡然后化开」——
+     羽管（左下）先碰水，消失的边界从左下往右上一路吃过去；同时轻轻下沉、边上起一点虚 */
+  --cut: 0;
+  -webkit-mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
+          mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
+  animation: feather-melt 1.1s cubic-bezier(.3,.5,.4,1) 2.3s forwards, feather-dissolve 1.1s cubic-bezier(.35,.1,.45,1) 2.3s forwards;
 }
 .feather-vane { filter: blur(0.15px); }
 .feather-wisps { stroke-width: 0.32; opacity: 0.55; }
@@ -588,10 +593,15 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
    涟漪是 scale 放大一个粗边椭圆，边也跟着变粗、硬边、匀速淡出。
    现在：触水时羽毛顺着最后一点惯性往下沉一点、慢慢化开变淡，同一刻第一圈涟漪就起；
    涟漪改成放大尺寸（边始终细）、先快后慢、边缘越荡越虚，三圈挨得更近。 */
+@property --cut { syntax: '<number>'; inherits: false; initial-value: 0; }
+@keyframes feather-dissolve {
+  0%   { --cut: 0; }
+  100% { --cut: 118; }
+}
 @keyframes feather-melt {
-  0%   { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
-  35%  { transform: translateY(3px) scale(0.98); opacity: 0.75; filter: blur(0.6px); }
-  100% { transform: translateY(9px) scale(0.9); opacity: 0; filter: blur(3px); }
+  0%   { transform: translateY(0); filter: blur(0); }
+  60%  { transform: translateY(3px); filter: blur(0.5px); }
+  100% { transform: translateY(5px); filter: blur(1.5px); }
 }
 
 /* 落水点的涟漪：三圈椭圆环先后荡开（椭圆=贴着水面看的透视） */
