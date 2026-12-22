@@ -11,8 +11,8 @@ import { APP, IS_ZHAOHUA } from '../config'
 export default function Splash({ onLeave, onDone }) {
   const [leaving, setLeaving] = useState(false)
   const book = useStore((s) => s.intro) === 'book' && !IS_ZHAOHUA
-  const revealAt = IS_ZHAOHUA ? 3800 : book ? 3300 : 4300
-  const doneAt = IS_ZHAOHUA ? 4550 : book ? 4200 : 5200
+  const revealAt = IS_ZHAOHUA ? 3800 : book ? 3300 : 5000   // 1222：羽毛化开放慢到 2.3s，开屏往后延 0.7s
+  const doneAt = IS_ZHAOHUA ? 4550 : book ? 4200 : 5900
 
   useEffect(() => {
     const t1 = setTimeout(() => { setLeaving(true); onLeave() }, revealAt)

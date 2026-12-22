@@ -542,7 +542,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   --cut: 0;
   -webkit-mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
           mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
-  animation: feather-melt 1.6s cubic-bezier(.3,.5,.4,1) 2.3s forwards, feather-dissolve 1.6s cubic-bezier(.3,.15,.5,1) 2.3s forwards;   /* 1222 21:27 她：化开「太迅速了」，1.1s→1.6s */
+  animation: feather-melt 2.3s cubic-bezier(.3,.5,.4,1) 2.3s forwards, feather-dissolve 2.3s cubic-bezier(.25,.1,.55,1) 2.3s forwards;   /* 1222 她两次说化开太快：1.1s→1.6s→2.3s，开屏整体往后延 0.7s */
 }
 .feather-vane { filter: blur(0.15px); }
 .feather-wisps { stroke-width: 0.32; opacity: 0.55; }
@@ -621,9 +621,9 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
     transparent 100%);
   opacity: 0;
 }
-.ripple-set i:nth-child(1) { --k: 1;    animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.32s forwards; }
-.ripple-set i:nth-child(2) { --k: 0.7;  animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.6s forwards; }
-.ripple-set i:nth-child(3) { --k: 0.45; animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.95s forwards; }
+.ripple-set i:nth-child(1) { --k: 1;    animation: ripple-out 3s cubic-bezier(.2,.55,.35,1) 2.32s forwards; }
+.ripple-set i:nth-child(2) { --k: 0.7;  animation: ripple-out 3s cubic-bezier(.2,.55,.35,1) 2.75s forwards; }
+.ripple-set i:nth-child(3) { --k: 0.45; animation: ripple-out 3s cubic-bezier(.2,.55,.35,1) 3.25s forwards; }
 @keyframes ripple-out {
   0%   { width: 8px; height: 3px; opacity: 0; }
   10%  { opacity: calc(0.9 * var(--k)); }
