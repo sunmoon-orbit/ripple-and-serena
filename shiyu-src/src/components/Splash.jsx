@@ -57,7 +57,9 @@ export default function Splash({ onLeave, onDone }) {
       <div className="splash-stage2">
         <div className="feather-fall">
           <div className="feather-sway">
-            {IS_ZHAOHUA ? <span className="zhaohua-light" /> : <Feather className="feather-svg" />}
+            <div className="feather-flutter">
+              {IS_ZHAOHUA ? <span className="zhaohua-light" /> : <Feather className="feather-svg" />}
+            </div>
           </div>
         </div>
         {/* 落水点荡开的三圈涟漪 */}

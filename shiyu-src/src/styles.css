@@ -540,7 +540,6 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   animation: feather-melt 0.55s ease-in 2.3s forwards;
 }
 .feather-vane { filter: blur(0.15px); }
-.feather-barbs { stroke-width: 0.22; opacity: 0.28; }
 .feather-wisps { stroke-width: 0.32; opacity: 0.55; }
 .feather-down { stroke-width: 0.3; opacity: 0.42; }
 .feather-shaft { stroke-width: 1.5; opacity: 0.88; }
@@ -571,6 +570,18 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   78%  { transform: translateX(16px) rotate(11deg) rotateY(-22deg) rotateX(5deg); }
   92%  { transform: translateX(-5px) rotate(2deg) rotateY(8deg) rotateX(-2deg); }
   100% { transform: translateX(0) rotate(8deg) rotateY(0deg) rotateX(0deg); }
+}
+/* 1222 最后一轮：她真机看「更偏向于平滑地落下，中间上半部分翻折了一下」——大摆动上的翻身太少。
+   这一层叠在 sway 里面：每 0.58 秒左右各翻一次、带一点点头，四个来回正好落水前停在正面 */
+.feather-flutter {
+  transform-style: preserve-3d;
+  animation: feather-flutter 0.58s ease-in-out 4;
+}
+@keyframes feather-flutter {
+  0%   { transform: rotateY(0deg) rotateX(0deg); }
+  25%  { transform: rotateY(26deg) rotateX(-8deg); }
+  75%  { transform: rotateY(-24deg) rotateX(9deg); }
+  100% { transform: rotateY(0deg) rotateX(0deg); }
 }
 @keyframes feather-melt {
   0%   { transform: scaleY(1) scaleX(1); opacity: 1; filter: blur(0); }
