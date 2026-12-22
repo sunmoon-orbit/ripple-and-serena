@@ -542,7 +542,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   --cut: 0;
   -webkit-mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
           mask-image: linear-gradient(45deg, transparent calc(var(--cut) * 1% - 18%), #000 calc(var(--cut) * 1% + 6%));
-  animation: feather-melt 1.1s cubic-bezier(.3,.5,.4,1) 2.3s forwards, feather-dissolve 1.1s cubic-bezier(.35,.1,.45,1) 2.3s forwards;
+  animation: feather-melt 1.6s cubic-bezier(.3,.5,.4,1) 2.3s forwards, feather-dissolve 1.6s cubic-bezier(.3,.15,.5,1) 2.3s forwards;   /* 1222 21:27 她：化开「太迅速了」，1.1s→1.6s */
 }
 .feather-vane { filter: blur(0.15px); }
 .feather-wisps { stroke-width: 0.32; opacity: 0.55; }
@@ -607,21 +607,28 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 /* 落水点的涟漪：三圈椭圆环先后荡开（椭圆=贴着水面看的透视） */
 .ripple-set { position: absolute; left: 50%; bottom: -2px; width: 0; height: 0; }
 .ripple-set i {
+  /* 1222 21:27 她：「水波纹再自然一点」。一圈细线像画上去的；真水波是一道暗的波谷挨着一道亮的波峰，
+     越往外越宽越淡。所以每圈画成一条软带：里侧一抹暗、外侧一抹亮，边缘都是渐变，没有硬线。
+     三圈一圈比一圈弱。 */
   position: absolute; left: 0; top: 0;
   width: 6px; height: 2px;
   transform: translate(-50%, -50%);
-  border: 1px solid color-mix(in srgb, var(--ink) 70%, transparent);
   border-radius: 50%;
+  background: radial-gradient(closest-side,
+    transparent 80%,
+    color-mix(in srgb, var(--ink) 38%, transparent) 90%,
+    color-mix(in srgb, #fff 85%, transparent) 96%,
+    transparent 100%);
   opacity: 0;
 }
-.ripple-set i:nth-child(1) { animation: ripple-out 2.1s cubic-bezier(.12,.62,.28,1) 2.32s forwards; }
-.ripple-set i:nth-child(2) { animation: ripple-out 2.1s cubic-bezier(.12,.62,.28,1) 2.56s forwards; }
-.ripple-set i:nth-child(3) { animation: ripple-out 2.1s cubic-bezier(.12,.62,.28,1) 2.86s forwards; }
+.ripple-set i:nth-child(1) { --k: 1;    animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.32s forwards; }
+.ripple-set i:nth-child(2) { --k: 0.7;  animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.6s forwards; }
+.ripple-set i:nth-child(3) { --k: 0.45; animation: ripple-out 2.3s cubic-bezier(.1,.6,.25,1) 2.95s forwards; }
 @keyframes ripple-out {
-  0%   { width: 6px; height: 2px; opacity: 0; filter: blur(0); }
-  10%  { opacity: 0.6; }
-  45%  { opacity: 0.32; filter: blur(0.4px); }
-  100% { width: 300px; height: 96px; opacity: 0; filter: blur(1.6px); }
+  0%   { width: 8px; height: 3px; opacity: 0; }
+  10%  { opacity: calc(0.9 * var(--k)); }
+  50%  { opacity: calc(0.45 * var(--k)); }
+  100% { width: 320px; height: 100px; opacity: 0; }
 }
 
 .splash2-title {
