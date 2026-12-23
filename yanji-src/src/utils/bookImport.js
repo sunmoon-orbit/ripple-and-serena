@@ -126,6 +126,114 @@ async function readEpub(file) {
   return { chapters, title, author }
 }
 
+// 1223：Word / Markdown 也能上架（她转来 read-together，那边能导，我们缺这两样）。
+// 两种都先变成 {text, h} 条目，再用 EPUB 那套 sectionize 挑标题级别切章。
+function itemsToChapters(items, what) {
+  let best = null
+  for (let lvl = 0; lvl <= 4; lvl++) {
+    const secs = sectionize([items], lvl)
+    const good = secs.filter(s => s.paras.join('').length >= 800).length
+    const titled = secs.filter(s => s.titles.length && s.paras.length).length
+    if (!best || good > best.good || (good === best.good && titled > best.titled)) best = { secs, good, titled }
+  }
+  const chapters = best.secs
+    .filter(s => s.paras.join('').replace(/\s/g, '').length >= 1 && !/^(contents|table of contents|目录|目次)$/i.test(s.titles.join(' ').trim()))   // 短行多的不当目录删：Word/md 里诗、对话常是短段
+    .map(s => ({ title: s.titles.join(' ').slice(0, 60), content: s.paras.join('\n') }))
+  if (!chapters.length) throw new Error(what + ' 里没读到正文')
+  // 没用标题样式的文档：退回按「第X章 / Chapter N」文字切
+  const total = chapters.reduce((n, c) => n + c.content.length, 0)
+  if (chapters.length < 3 && total > 30000) {
+    const byText = splitChapters(chapters.map(c => (c.title ? c.title + '\n' : '') + c.content).join('\n'))
+    if (byText.length > chapters.length) return byText
+  }
+  if (chapters.length === 1 && !chapters[0].title && total > 12000) return splitChapters(chapters[0].content)
+  chapters.forEach((c, i) => { if (!c.title) c.title = chapters.length === 1 ? '全文' : `第 ${i + 1} 部分` })
+  return chapters
+}
+
+// Word（.docx）：word/document.xml 里一个 <w:p> 一段，标题看段落样式（Heading1 / 标题 1 / 样式 id 1…）
+async function readDocx(file) {
+  const JSZip = (await import('jszip')).default
+  let zip
+  try { zip = await JSZip.loadAsync(await file.arrayBuffer()) } catch { throw new Error('Word 文件打不开，可能坏了') }
+  const f = zip.file('word/document.xml')
+  if (!f) throw new Error('不是 .docx（老的 .doc 读不了，用 Word 另存为 .docx 再来）')
+  const doc = new DOMParser().parseFromString(await f.async('string'), 'application/xml')
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+  // 样式表里把「标题 N」的样式 id 认出来（中文 Word 的 id 常是 1、2 或乱码）
+  const headIds = {}
+  const sf = zip.file('word/styles.xml')
+  if (sf) {
+    const sd = new DOMParser().parseFromString(await sf.async('string'), 'application/xml')
+    for (const st of sd.getElementsByTagNameNS(W, 'style')) {
+      const id = st.getAttributeNS(W, 'styleId') || st.getAttribute('w:styleId')
+      const nm = st.getElementsByTagNameNS(W, 'name')[0]
+      const name = nm ? (nm.getAttributeNS(W, 'val') || nm.getAttribute('w:val') || '') : ''
+      const m = /^(?:heading|标题)\s*([1-6])$/i.exec(name.trim()) || (/^title$/i.test(name.trim()) ? [0, '1'] : null)
+      if (id && m) headIds[id] = +m[1]
+    }
+  }
+  const items = []
+  for (const p of doc.getElementsByTagNameNS(W, 'p')) {
+    let text = ''
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType !== 1) continue
+        if (c.localName === 't') text += c.textContent
+        else if (c.localName === 'tab') text += ' '
+        else if (c.localName === 'br' || c.localName === 'cr') text += ' '
+        else if (c.localName !== 'pPr' && c.localName !== 'rPr' && c.localName !== 'instrText' && c.localName !== 'delText') walk(c)
+      }
+    }
+    walk(p)
+    text = text.replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    const ps = p.getElementsByTagNameNS(W, 'pStyle')[0]
+    const sid = ps ? (ps.getAttributeNS(W, 'val') || ps.getAttribute('w:val') || '') : ''
+    const ol = p.getElementsByTagNameNS(W, 'outlineLvl')[0]
+    let h = headIds[sid] || (/^(?:heading|标题)?\s*([1-6])$/i.exec(sid) ? +/([1-6])$/.exec(sid)[1] : 0)
+    if (!h && ol) { const v = +(ol.getAttributeNS(W, 'val') || ol.getAttribute('w:val')); if (v >= 0 && v <= 5) h = v + 1 }
+    if (h && text.length > 80) h = 0   // 一整段长文被标成标题的，当正文
+    items.push({ text, h })
+  }
+  const props = zip.file('docProps/core.xml')
+  let title = '', author = ''
+  if (props) {
+    const pd = new DOMParser().parseFromString(await props.async('string'), 'application/xml')
+    title = (pd.getElementsByTagName('dc:title')[0] || {}).textContent || ''
+    author = (pd.getElementsByTagName('dc:creator')[0] || {}).textContent || ''
+  }
+  return { chapters: itemsToChapters(items, 'Word 文件'), title: title.trim(), author: author.trim() }
+}
+
+// Markdown：# 标题切章，正文去掉记号（加粗、链接、图片、代码围栏）
+function readMarkdownText(text) {
+  const items = []
+  let fence = false
+  for (let line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue }
+    if (!fence) {
+      const hm = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
+      if (hm) { const t = clean(hm[2]); if (t) items.push({ text: t, h: hm[1].length }); continue }
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue          // 分隔线
+      if (/^\s*\|?\s*:?-{3,}/.test(line)) continue                     // 表格分隔
+      if (/^\s*\|/.test(line)) line = line.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => c.trim()).join('　')
+      line = line.replace(/^\s*>\s?/, '').replace(/^\s*[-*+]\s+/, '· ').replace(/^\s*(\d+)[.)]\s+/, '$1. ')
+      line = clean(line)
+    }
+    const t = line.trim()
+    if (t) items.push({ text: t, h: 0 })
+  }
+  return items
+  function clean(s) {
+    return s.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/(\*|_)(\S.*?)\1/g, '$2')
+      .replace(/~~(.+?)~~/g, '$1').replace(/`([^`]+)`/g, '$1')
+      .replace(/<[^>]+>/g, '').trim()
+  }
+}
+
 // PDF：只收抽得出字的。按行的 y 坐标拼行，行距明显变大或首行缩进就断段
 async function readPdf(file) {
   const pdfjs = await import('pdfjs-dist')
@@ -185,7 +293,12 @@ async function readPdf(file) {
 export async function readBookFile(file) {
   const name = file.name || ''
   const head = new TextDecoder('latin1').decode(new Uint8Array(await file.slice(0, 8).arrayBuffer()))
-  const base = name.replace(/\.(txt|text|md|markdown|epub|pdf)$/i, '').trim()
+  const base = name.replace(/\.(txt|text|md|markdown|epub|pdf|docx)$/i, '').trim()
+  if (/\.docx$/i.test(name)) {
+    const r = await readDocx(file)
+    return { chapters: r.chapters, title: r.title || base, author: r.author }
+  }
+  if (/\.doc$/i.test(name) || head.startsWith('\u00d0\u00cf\u0011\u00e0')) throw new Error('老的 .doc 读不了，用 Word 另存为 .docx 再来')
   if (/\.epub$/i.test(name) || head.startsWith('PK\u0003\u0004')) {
     const r = await readEpub(file)
     return { chapters: r.chapters, title: r.title || base, author: r.author }
@@ -197,6 +310,7 @@ export async function readBookFile(file) {
   if (/\.(mobi|azw3?)$/i.test(name) || head.includes('BOOKMOBI')) throw new Error('MOBI/AZW 读不了，转成 EPUB 再来')
   const text = await readTxt(file)
   if (!text.trim()) throw new Error('文件是空的')
+  if (/\.(md|markdown)$/i.test(name)) return { chapters: itemsToChapters(readMarkdownText(text), 'Markdown'), title: base, author: '' }
   return { chapters: splitChapters(text), title: base, author: '' }
 }
 

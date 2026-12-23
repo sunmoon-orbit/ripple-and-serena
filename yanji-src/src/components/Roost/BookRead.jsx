@@ -1030,8 +1030,8 @@ export default function BookRead({ onClose }) {
             <button className="roost-modal-close" onClick={() => !saving && setUpload(null)}>✕</button>
           </div>
           <div className="roost-modal-body">
-            <input ref={fileRef} type="file" accept=".txt,.text,.epub,.pdf,text/plain,application/epub+zip,application/pdf" style={{ display: 'none' }} onChange={pickFile} />
-            <input ref={altFileRef} type="file" accept=".txt,.text,.epub,.pdf,text/plain,application/epub+zip,application/pdf" style={{ display: 'none' }} onChange={pickAltFile} />
+            <input ref={fileRef} type="file" accept=".txt,.text,.md,.markdown,.epub,.pdf,.docx,text/plain,text/markdown,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style={{ display: 'none' }} onChange={pickFile} />
+            <input ref={altFileRef} type="file" accept=".txt,.text,.md,.markdown,.epub,.pdf,.docx,text/plain,text/markdown,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style={{ display: 'none' }} onChange={pickAltFile} />
             {!upload.appendTo && (
               <div className="bookread-spine-row">
                 <span className="bookread-foot-hint">版本</span>
@@ -1042,11 +1042,11 @@ export default function BookRead({ onClose }) {
               </div>
             )}
             <button className="roost-btn" style={{ width: '100%', marginBottom: 10 }} disabled={!!upload.reading} onClick={() => fileRef.current?.click()}>
-              {upload.reading === 'zh' ? '读取中……' : upload.fileName ? `${upload.bilingual ? '中文版：' : '已读取：'}${upload.fileName}` : (upload.bilingual ? '选中文版（txt / epub / pdf）' : '选一个文件（txt / epub / pdf）')}
+              {upload.reading === 'zh' ? '读取中……' : upload.fileName ? `${upload.bilingual ? '中文版：' : '已读取：'}${upload.fileName}` : (upload.bilingual ? '选中文版（txt / epub / pdf / word / md）' : '选一个文件（txt / epub / pdf / word / md）')}
             </button>
             {upload.bilingual && !upload.appendTo && (
               <button className="roost-btn" style={{ width: '100%', marginBottom: 10 }} disabled={!!upload.reading} onClick={() => altFileRef.current?.click()}>
-                {upload.reading === 'en' ? '读取中……' : upload.altName ? `英文版：${upload.altName}` : '选英文版（txt / epub / pdf）'}
+                {upload.reading === 'en' ? '读取中……' : upload.altName ? `英文版：${upload.altName}` : '选英文版（txt / epub / pdf / word / md）'}
               </button>
             )}
             {upload.bilingual && upload.chapters?.length > 0 && upload.altChapters?.length > 0 && (() => {
@@ -1276,7 +1276,7 @@ export default function BookRead({ onClose }) {
               </div>
             )}
             <button className="roost-btn" style={{ width: '100%', marginBottom: 12 }} onClick={() => setUpload({ color: SPINE_COLORS[0], shelf: '闲书层' })}>
-              ＋ 上架新书（txt / epub / pdf，可中英对照）
+              ＋ 上架新书（txt / epub / pdf / word / md，可中英对照）
             </button>
             {books?.length > 0 && (
               <div className="bookread-view-toggle" role="tablist" aria-label="书架的看法">
