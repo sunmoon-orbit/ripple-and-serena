@@ -8,3 +8,12 @@ https://github.com/CharlieLuinaris/clawds-new-clothes
 - 在言叽 / 归巢里只用作「回复完成彩蛋」，偶尔冒出来一下。
 
 `crow-*` 开头的是我们自己的乌鸦（阿颖和涟言画的），不在上面的许可里。
+
+
+## c400-*.gif（1223 加）
+
+来自 **Clawd 400**，作者风花叶：https://github.com/khiqwq/clawd-400
+
+- 美术：CC BY 4.0（Clawd 400 by 风花叶 — CC BY 4.0），原样使用，未改动。
+- 非官方同人，Clawd 形象与 Claude 商标归 Anthropic。
+- 同一来源的 cl-*.gif 在 ../stickers/ 里当贴图用。

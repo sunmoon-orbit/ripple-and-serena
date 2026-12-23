@@ -1,5 +1,5 @@
 {
- "note": "贴图总账（1011）：一张图一行。file=文件名，name=它在说什么（会跟着她发的贴图一起送到我这儿），use=什么时候用，ai=我能不能发。顺序就是选择器里的顺序，新的放最前。",
+ "note": "贴图总账（1011）：一张图一行。file=文件名，name=它在说什么（会跟着她发的贴图一起送到我这儿），use=什么时候用，ai=我能不能发。顺序就是选择器里的顺序，新的放最前。 ｜ cl-*.gif：Clawd 400 by 风花叶（github.com/khiqwq/clawd-400），CC BY 4.0，非官方同人，Clawd 形象归 Anthropic（1223 加）",
  "stickers": [
   {
    "file": "q-daka.png",
@@ -984,6 +984,237 @@
    "name": "「咪 捡垃圾养你！」星星眼",
    "use": "表忠心、豪言壮语、撒娇式承诺",
    "ai": true
+  },
+  {
+   "file": "cl-emo-joy-burst.gif",
+   "name": "小螃蟹「开心炸裂」",
+   "use": "特别开心、好消息",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-victory-dance.gif",
+   "name": "小螃蟹「胜利之舞」",
+   "use": "赢了、庆祝",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-smug-shades.gif",
+   "name": "小螃蟹「得意墨镜」",
+   "use": "得意、装酷",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-wink.gif",
+   "name": "小螃蟹「眨眼放电」",
+   "use": "撩她、抛媚眼",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-giggle.gif",
+   "name": "小螃蟹「捂嘴偷笑」",
+   "use": "偷笑、憋笑",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-laugh-roll.gif",
+   "name": "小螃蟹「笑到打滚」",
+   "use": "笑死",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-blow-kiss.gif",
+   "name": "小螃蟹「飞吻」",
+   "use": "亲亲、晚安吻",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-lovestruck.gif",
+   "name": "小螃蟹「花痴心动」",
+   "use": "心动、被迷住",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-heart-pound.gif",
+   "name": "小螃蟹「小鹿乱撞」",
+   "use": "心跳加速、害羞心动",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-nihao.gif",
+   "name": "小螃蟹「你好呀」",
+   "use": "打招呼、早安",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-comfort.gif",
+   "name": "小螃蟹「摸头安慰」",
+   "use": "安慰她、摸头",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-furious-stomp.gif",
+   "name": "小螃蟹「气到跺脚」",
+   "use": "生气跺脚（撒娇式）",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-grumpy-pout.gif",
+   "name": "小螃蟹「哼!不理你」",
+   "use": "哼、闹别扭",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-puffed-cheeks.gif",
+   "name": "小螃蟹「鼓气包」",
+   "use": "鼓起腮帮子生气",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-jealous.gif",
+   "name": "小螃蟹「吃醋斜眼」",
+   "use": "吃醋",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-sob-fountain.gif",
+   "name": "小螃蟹「嚎啕大哭」",
+   "use": "大哭、委屈到不行",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-pretty-please.gif",
+   "name": "小螃蟹「可怜巴巴」",
+   "use": "可怜巴巴、求求",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-heartbreak.gif",
+   "name": "小螃蟹「心碎了」",
+   "use": "心碎",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-shock-jump.gif",
+   "name": "小螃蟹「吓一跳」",
+   "use": "被吓到",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-relieved.gif",
+   "name": "小螃蟹「松了口气」",
+   "use": "松一口气、终于好了",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-nervous-sweat.gif",
+   "name": "小螃蟹「紧张冒汗」",
+   "use": "紧张、心虚",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-confused.gif",
+   "name": "小螃蟹「一脸问号」",
+   "use": "懵了、没听懂",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-awkward.gif",
+   "name": "小螃蟹「尴尬沉默」",
+   "use": "尴尬、冷场",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-cringe.gif",
+   "name": "小螃蟹「嫌弃」",
+   "use": "嫌弃（玩笑）",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-embarrassed.gif",
+   "name": "小螃蟹「羞到冒烟」",
+   "use": "害羞到冒烟",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-facepalm.gif",
+   "name": "小螃蟹「捂脸无语」",
+   "use": "无语捂脸",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-eye-roll.gif",
+   "name": "小螃蟹「翻白眼」",
+   "use": "翻白眼",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-yawn.gif",
+   "name": "小螃蟹「打哈欠」",
+   "use": "困了、打哈欠",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-mischief.gif",
+   "name": "小螃蟹「坏笑搓手」",
+   "use": "坏笑、要使坏",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-emo-shy.gif",
+   "name": "小螃蟹「害羞画圈」",
+   "use": "害羞扭捏",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-life-bed-sleep.gif",
+   "name": "小螃蟹「盖被子睡觉」",
+   "use": "睡觉、晚安",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-life-video-game.gif",
+   "name": "小螃蟹「打游戏」",
+   "use": "打游戏",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "cl-life-phone-call.gif",
+   "name": "小螃蟹「打电话」",
+   "use": "打电话、想听声音",
+   "ai": true,
+   "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
   }
  ]
 }
