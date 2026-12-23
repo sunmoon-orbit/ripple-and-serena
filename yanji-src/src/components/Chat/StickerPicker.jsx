@@ -42,6 +42,8 @@ const STICKERS = [
   // 简笔猫系列（0710 阿颖投喂）
   'm-yizhixiang.jpg','m-exin.jpg','m-eihei.jpg','m-o.jpg',
   'm-cuole.jpg','m-budangai.jpg','m-a.jpg','m-wuen.jpg','m-jianlaji.jpg',
+  // 小螃蟹（1223，Clawd 400 by 风花叶，CC BY 4.0）
+  'cl-emo-joy-burst.gif','cl-emo-victory-dance.gif','cl-emo-smug-shades.gif','cl-emo-wink.gif','cl-emo-giggle.gif','cl-emo-laugh-roll.gif','cl-emo-blow-kiss.gif','cl-emo-lovestruck.gif','cl-emo-heart-pound.gif','cl-emo-nihao.gif','cl-emo-comfort.gif','cl-emo-furious-stomp.gif','cl-emo-grumpy-pout.gif','cl-emo-puffed-cheeks.gif','cl-emo-jealous.gif','cl-emo-sob-fountain.gif','cl-emo-pretty-please.gif','cl-emo-heartbreak.gif','cl-emo-shock-jump.gif','cl-emo-relieved.gif','cl-emo-nervous-sweat.gif','cl-emo-confused.gif','cl-emo-awkward.gif','cl-emo-cringe.gif','cl-emo-embarrassed.gif','cl-emo-facepalm.gif','cl-emo-eye-roll.gif','cl-emo-yawn.gif','cl-emo-mischief.gif','cl-emo-shy.gif','cl-life-bed-sleep.gif','cl-life-video-game.gif','cl-life-phone-call.gif',
 ]
 const STICKER_BASE = 'https://memory.ravenlove.cc/raven/stickers/'
 
