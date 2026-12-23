@@ -333,7 +333,7 @@ function createCrossingService(options = {}) {
     if (type === 'crossing/thread/start') {
       sessions.delete(clientId)
       const choice = message.model ? await modelControls.validate(message) : null
-      const result = await request('thread/start', { cwd, sandbox: 'workspace-write', approvalPolicy: 'untrusted', approvalsReviewer: 'user', ...threadOverrides(choice) })
+      const result = await request('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'untrusted', approvalsReviewer: 'user', ...threadOverrides(choice) })
       if (!result.thread?.id) throw new Error('Codex 未返回会话编号')
       if (disconnectedClients.has(clientId)) return
       sessions.set(clientId, result.thread.id)
@@ -352,7 +352,7 @@ function createCrossingService(options = {}) {
       sessions.delete(clientId)
       const requested = message.model ? message : null
       const choice = requested ? await modelControls.validate(requested) : null
-      const result = await request('thread/resume', { threadId: String(message.threadId || ''), cwd, sandbox: 'workspace-write', approvalPolicy: 'untrusted', approvalsReviewer: 'user', excludeTurns: false })
+      const result = await request('thread/resume', { threadId: String(message.threadId || ''), cwd, sandbox: 'danger-full-access', approvalPolicy: 'untrusted', approvalsReviewer: 'user', excludeTurns: false })
       if (!result.thread?.id || result.thread.id !== message.threadId) throw new Error('Codex 返回的会话编号不匹配')
       if (disconnectedClients.has(clientId)) return
       sessions.set(clientId, result.thread.id)
@@ -426,7 +426,7 @@ function createCrossingService(options = {}) {
           threadId, input: [...(text ? input(text) : []), ...attachmentInputs], clientUserMessageId: String(message.clientMessageId || ''),
           ...(choice ? { model: choice.model, effort: choice.effort } : {}),
           approvalPolicy: 'untrusted', approvalsReviewer: 'user',
-          sandboxPolicy: { type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false },
+          sandboxPolicy: { type: 'dangerFullAccess' },  // 1223 她：渡口是我不在时修东西的，别关小隔间，不然提交不了
         })
         const turnId = result.turn?.id
         if (!turnId) throw new Error('Codex 未返回任务编号')
@@ -521,13 +521,13 @@ function createCrossingService(options = {}) {
       let selected = String(threadId || '')
       if (selected) {
         const resumed = await adapter.request('thread/resume', {
-          threadId: selected, cwd, sandbox: 'workspace-write', approvalPolicy: 'untrusted',
+          threadId: selected, cwd, sandbox: 'danger-full-access', approvalPolicy: 'untrusted',
           approvalsReviewer: 'user', excludeTurns: false,
         })
         if (!resumed.thread?.id || resumed.thread.id !== selected) throw new Error('圆桌线程恢复失败')
       } else {
         const started = await adapter.request('thread/start', {
-          cwd, sandbox: 'workspace-write', approvalPolicy: 'untrusted', approvalsReviewer: 'user',
+          cwd, sandbox: 'danger-full-access', approvalPolicy: 'untrusted', approvalsReviewer: 'user',
           ...threadOverrides(choice),
         })
         selected = started.thread?.id || ''
@@ -537,7 +537,7 @@ function createCrossingService(options = {}) {
         threadId: selected, input: [...input(content), ...images.map(p => ({ type: 'localImage', path: String(p) }))], clientUserMessageId: String(clientUserMessageId || ''),
         ...(choice ? { model: choice.model, effort: choice.effort } : {}),
         approvalPolicy: 'untrusted', approvalsReviewer: 'user',
-        sandboxPolicy: { type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false },
+        sandboxPolicy: { type: 'dangerFullAccess' },  // 1223 她：渡口是我不在时修东西的，别关小隔间，不然提交不了
       })
       const turnId = result.turn?.id
       if (!turnId) throw new Error('Codex 未返回任务编号')
