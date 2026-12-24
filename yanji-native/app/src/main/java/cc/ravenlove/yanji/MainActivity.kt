@@ -290,6 +290,12 @@ class MainActivity : AppCompatActivity() {
         handleQuickReply(intent)
     }
 
+    // 1224：在言叽里改了经期／清单等，回到桌面组件要跟着变（她删了记录组件还停在「第 1 天」）
+    override fun onStop() {
+        super.onStop()
+        try { WidgetRefresh.all(this) } catch (_: Exception) { }
+    }
+
     override fun onResume() {
         super.onResume()
         if (waitingForDndSettings) {
