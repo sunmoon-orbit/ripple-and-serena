@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.app.PendingIntent
 import android.os.Bundle
+import android.os.SystemClock
+import android.widget.Toast
 import android.widget.RemoteViews
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -25,13 +27,57 @@ class PeriodWidget : AppWidgetProvider() {
         onUpdate(context, manager, intArrayOf(appWidgetId))
     }
 
+    // 1224 她要的：桌面上直接记「来了／结束了」。点一下先变玫瑰色「再点一下确认」，6 秒内再点才真记，防误触。
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action != ACTION_TAP) return
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+        val logId = intent.getIntExtra(EXTRA_LOG_ID, -1)   // -1 = 记开始；否则记这一次的结束
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val armedAt = prefs.getLong("armed_$widgetId", 0L)
+        val now = SystemClock.elapsedRealtime()
+        val manager = AppWidgetManager.getInstance(context)
+        if (armedAt == 0L || now - armedAt > ARM_MS) {
+            prefs.edit().putLong("armed_$widgetId", now).apply()
+            onUpdate(context, manager, intArrayOf(widgetId))
+            // 6 秒没点第二下就退回原样
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.Main).launch {
+                delay(ARM_MS + 300)
+                if (prefs.getLong("armed_$widgetId", 0L) == now) { prefs.edit().remove("armed_$widgetId").apply(); onUpdate(context, manager, intArrayOf(widgetId)) }
+                pending.finish()
+            }
+            return
+        }
+        prefs.edit().remove("armed_$widgetId").apply()
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            val message = try {
+                if (logId < 0) WidgetApi.request(context, "/period", "POST", JSONObject().put("added_by", "阿颖"))
+                else WidgetApi.request(context, "/period/$logId", "PATCH", JSONObject().put("end_date", "today"))
+                if (logId < 0) "记好了，今天是第 1 天。抱抱，少碰凉的" else "记好了，这次辛苦啦"
+            } catch (e: Exception) {
+                val m = e.message.orEmpty()
+                if (m.contains("已经记过") || m.contains("还没记结束")) "今天已经记过了" else "没记上，检查一下网络"
+            }
+            WidgetRefresh.all(context)
+            withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+            pending.finish()
+        }
+    }
+
     private fun render(context: Context, data: JSONObject?, manager: AppWidgetManager, appWidgetId: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.period_widget_layout)
         WidgetAppearance.apply(context, views, R.id.period_root, R.id.period_background, manager, appWidgetId)
         val stats = data?.optJSONObject("stats")
         val logs = data?.optJSONArray("logs")
-        var ongoing = false
-        if (logs != null) for (i in 0 until logs.length()) if (logs.optJSONObject(i)?.optString("end_date").isNullOrEmpty()) ongoing = true
+        // 进行中那一次：end_date 是 JSON null（Android 的 optString 会把 null 读成 "null"，要用 isNull 判）
+        var ongoingId = -1
+        if (logs != null) for (i in 0 until logs.length()) {
+            val row = logs.optJSONObject(i) ?: continue
+            if (row.isNull("end_date") || row.optString("end_date").isEmpty()) { ongoingId = row.optInt("id", -1); break }
+        }
+        val ongoing = ongoingId >= 0 || stats?.optBoolean("ongoing", false) == true
         val day = stats?.optInt("day_of_cycle", 0) ?: 0
         val next = stats?.optString("predicted_next", "").orEmpty()
         val delta = stats?.optInt("delta_days", Int.MIN_VALUE) ?: Int.MIN_VALUE
@@ -80,9 +126,44 @@ class PeriodWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.period_avg_duration_value, avgDuration.takeIf { it > 0 }?.let { "$it 天" } ?: "--")
             views.setProgressBar(R.id.period_progress, 100, progress, false)
         }
+        // 来了／结束了 按钮（两种尺寸各一个，只显示当前那个）
+        val armedAt = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("armed_$appWidgetId", 0L)
+        val armed = armedAt > 0L && SystemClock.elapsedRealtime() - armedAt <= ARM_MS
+        val canEnd = ongoing && ongoingId >= 0
+        val label = when {
+            data == null -> null
+            armed && canEnd -> "再点一下 · 记今天结束"
+            armed -> "再点一下 · 记今天来了"
+            canEnd -> "✓  结束了"
+            ongoing -> null
+            else -> "●  来了"
+        }
+        val tap = Intent(context, PeriodWidget::class.java).apply {
+            action = ACTION_TAP
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(EXTRA_LOG_ID, if (canEnd) ongoingId else -1)
+        }
+        val tapPending = PendingIntent.getBroadcast(context, 63_000 + appWidgetId, tap,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val btn = if (expanded) R.id.period_action_big else R.id.period_action
+        views.setViewVisibility(R.id.period_action, android.view.View.GONE)
+        views.setViewVisibility(R.id.period_action_big, android.view.View.GONE)
+        if (label != null) {
+            views.setViewVisibility(btn, android.view.View.VISIBLE)
+            views.setTextViewText(btn, label)
+            views.setInt(btn, "setBackgroundResource", if (armed) R.drawable.period_pill_armed else R.drawable.period_pill_bg)
+            views.setOnClickPendingIntent(btn, tapPending)
+        }
         val open = Intent(context, MainActivity::class.java).apply { action = IntentIdentity.ACTION_WIDGET_OPEN }
         views.setOnClickPendingIntent(R.id.period_root, PendingIntent.getActivity(context, 60_004, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         return views
+    }
+
+    companion object {
+        private const val ACTION_TAP = "cc.ravenlove.yanji.widget.PERIOD_TAP"
+        private const val EXTRA_LOG_ID = "period_log_id"
+        private const val PREFS = "period_widget"
+        private const val ARM_MS = 6_000L
     }
 }
