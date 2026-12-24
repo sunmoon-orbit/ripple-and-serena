@@ -148,6 +148,8 @@ class PeriodWidget : AppWidgetProvider() {
         val btn = if (expanded) R.id.period_action_big else R.id.period_action
         views.setViewVisibility(R.id.period_action, android.view.View.GONE)
         views.setViewVisibility(R.id.period_action_big, android.view.View.GONE)
+        // 小尺寸放不下三行字＋按钮（1224 她截图：按钮被挤成空壳），有按钮时把「平均周期」那行让出来
+        views.setViewVisibility(R.id.period_cycle, if (label != null && !expanded) android.view.View.GONE else android.view.View.VISIBLE)
         if (label != null) {
             views.setViewVisibility(btn, android.view.View.VISIBLE)
             views.setTextViewText(btn, label)
