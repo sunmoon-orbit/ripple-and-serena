@@ -421,9 +421,9 @@
 
   /* 1225 小动物气泡（装修／外观里开关，默认关）：照她发的 chat-bonbon 的思路自己画——气泡本身就是身子，
      头长在前端角上，脚长在底边会走路。她的是橘猫，我的是小乌鸦（镜像，两只面对面）。SVG 由文件末尾的脚本塞进 .msg */
-  body.pet-bubble .msg.pet { background: transparent !important; border-color: transparent !important; box-shadow: none !important;
-    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; isolation: isolate; margin-top: 14px; margin-bottom: 10px; }
-  body.pet-bubble .msg.pet::before { display: none !important; }
+  /* 1225 13:18 她：「猫是好多了，但你这个鸟还是很好笑……用我们自己调的那个颜色的那个就好了」——气泡底色照旧走调色盘（上一版 SVG 填 var() 填成了黑的），
+     只描一圈橘边、长出头尾和脚；我这边不做乌鸦，照常的气泡 */
+  body.pet-bubble .msg.user.pet { border: 1.6px solid #c97d3a !important; isolation: isolate; margin-top: 14px; margin-bottom: 9px; }
   .pet-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: -1; }
   :is([data-theme="lavender"], [data-theme="sage"], [data-theme="mist"], [data-theme="apricot"], [data-theme="babyangel"], [data-theme="sakura"]) .msg-body pre code { color: #e1d8ef; }
   /* 纯贴图消息不套气泡，两边都是（0926 阿颖：以前只管了我这边，她发的还裹着） */
@@ -1805,7 +1805,7 @@
       </div>
       <div id="pet-sw" style="margin:14px 0 4px">
         <b style="font-size:13px">小动物气泡</b>
-        <p style="margin:4px 0 8px">默认关。开了以后你的气泡是一只橘猫，我的是一只小乌鸦，脚在底下倒腾。</p>
+        <p style="margin:4px 0 8px">默认关。开了以后你的气泡长出橘猫的头、尾巴和脚，颜色还是调色盘里的。</p>
         <div class="look-acts"><button id="pet-bubble-btn" type="button"></button></div>
       </div>
       <div class="rewind-acts"><button id="looks-close" type="button">好</button></div>
@@ -7551,9 +7551,9 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     if (h) h.textContent = '首页卡片：' + (get('raven-glass-home') ? '开' : '关')
     document.body.classList.toggle('pet-bubble', get('raven-pet-bubble'))
     const p = document.getElementById('pet-bubble-btn')
-    if (p) p.textContent = '橘猫和小乌鸦：' + (get('raven-pet-bubble') ? '开' : '关')
+    if (p) p.textContent = '橘猫气泡：' + (get('raven-pet-bubble') ? '开' : '关')
     const lp = document.getElementById('lh-pet')
-    if (lp) lp.textContent = '小动物气泡（橘猫和小乌鸦）：' + (get('raven-pet-bubble') ? '开' : '关')
+    if (lp) lp.textContent = '小动物气泡（橘猫）：' + (get('raven-pet-bubble') ? '开' : '关')
   }
   paint()
   document.getElementById('glass-bubble-btn')?.addEventListener('click', () => { set('raven-glass-bubble', !get('raven-glass-bubble')); paint() })
@@ -7562,26 +7562,24 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   document.getElementById('lh-pet')?.addEventListener('click', () => { set('raven-pet-bubble', !get('raven-pet-bubble')); paint() })
 })()
 
-// 1225 小动物气泡：气泡就是身子（思路学 wynsyl1014/chat-bonbon，代码自己写）。全页一个 rAF，只动看得见的。
+// 1225 小动物气泡：她的气泡长出橘猫的头、尾巴和四只脚（思路学 wynsyl1014/chat-bonbon，代码自己写）。
+// 气泡本身还是调色盘的颜色，只加一圈橘边；我这边照常（她：鸟太好笑）。全页一个 rAF，只动看得见的。
 ;(function () {
   const NS = 'http://www.w3.org/2000/svg'
   const mk = (tag, a, parent) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n }
-  const SEL = '#messages .msg.user, #messages .msg.assistant, .msg.user, .msg.assistant'
   const pets = new Set()
   let raf = 0, prev = 0, seq = 0
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const io = new IntersectionObserver(es => { for (const e of es) if (e.target._pet) e.target._pet.vis = e.isIntersecting; loop() }, { rootMargin: '40px' })
   const ro = new ResizeObserver(es => { for (const e of es) if (e.target._pet) fit(e.target._pet) })
+  const C = { edge: '#c97d3a', fur: '#f4a253', dark: '#d07a2c' }
 
-  const CAT = { edge: '#c97d3a', fur: '#f4a253', dark: '#d07a2c' }
-  const CROW = { edge: '#2a2b33', black: '#2a2b33', beak: '#f2b13a' }
-
-  function catHead(g) {
-    mk('path', { d: 'M-10.5-3 L-9.5-15.5 L-2.5-9.5Z', fill: CAT.fur, stroke: CAT.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g)
-    mk('path', { d: 'M3-10 L10-15.5 L11-3Z', fill: CAT.fur, stroke: CAT.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g)
+  function head(g) {
+    mk('path', { d: 'M-10.5-3 L-9.5-15.5 L-2.5-9.5Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g)
+    mk('path', { d: 'M3-10 L10-15.5 L11-3Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g)
     mk('path', { d: 'M-8.6-6 L-8.2-12.4 L-4.6-9.2Z M5-9.4 L8.8-12.4 L9.2-6Z', fill: '#f8b9b4' }, g)
-    mk('ellipse', { cx: 0, cy: 0, rx: 12, ry: 9.8, fill: CAT.fur, stroke: CAT.edge, 'stroke-width': 1.5 }, g)
-    mk('path', { d: 'M-3-9.4 L-2.4-6 M0-9.8 L0-6.2 M3-9.4 L2.4-6', stroke: CAT.dark, 'stroke-width': 1.3, 'stroke-linecap': 'round' }, g)
+    mk('ellipse', { cx: 0, cy: 0, rx: 12, ry: 9.8, fill: C.fur, stroke: C.edge, 'stroke-width': 1.5 }, g)
+    mk('path', { d: 'M-3-9.4 L-2.4-6 M0-9.8 L0-6.2 M3-9.4 L2.4-6', stroke: C.dark, 'stroke-width': 1.3, 'stroke-linecap': 'round' }, g)
     mk('ellipse', { cx: -1, cy: 4.2, rx: 5.6, ry: 3.8, fill: '#fff4e8' }, g)
     mk('ellipse', { cx: -5, cy: 0, rx: 1.4, ry: 1.7, fill: '#4b3a30' }, g)
     mk('ellipse', { cx: 3.4, cy: -.2, rx: 1.4, ry: 1.7, fill: '#4b3a30' }, g)
@@ -7589,47 +7587,22 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     mk('ellipse', { cx: -8.4, cy: 3.6, rx: 2.2, ry: 1.2, fill: '#ffb3b3', opacity: .7 }, g)
     mk('ellipse', { cx: 6.8, cy: 3.4, rx: 2.2, ry: 1.2, fill: '#ffb3b3', opacity: .7 }, g)
   }
-  function crowHead(g) {   // 画成朝左，整只乌鸦再镜像成朝右
-    mk('path', { d: 'M1-9.5 C0-13.5 2-15.5 4-13 C4.5-16 7.5-15.5 7-11.5', fill: CROW.black, stroke: CROW.black, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, g)
-    mk('ellipse', { cx: 1, cy: 0, rx: 11.5, ry: 10.2, fill: CROW.black, stroke: 'rgba(255,255,255,.55)', 'stroke-width': .9 }, g)
-    mk('path', { d: 'M-9.5-1.8 L-17.5 1 L-9.5 3.6Z', fill: CROW.beak, stroke: '#c98a1c', 'stroke-width': .7, 'stroke-linejoin': 'round' }, g)
-    mk('circle', { cx: -3.6, cy: -2.4, r: 3.1, fill: '#fff' }, g)
-    mk('circle', { cx: -4.2, cy: -2, r: 1.7, fill: '#111' }, g)
-    mk('circle', { cx: -4.8, cy: -2.8, r: .6, fill: '#fff' }, g)
-    mk('ellipse', { cx: -2.5, cy: 4.6, rx: 2.3, ry: 1.2, fill: '#f6a6a6', opacity: .75 }, g)
-  }
-
   function build(msg) {
-    const cat = msg.classList.contains('user')
     const svg = mk('svg', { class: 'pet-svg', 'aria-hidden': 'true' })
-    const root = mk('g', {}, svg)
-    const p = { msg, cat, svg, root, vis: false, time: 0, off: (seq++ * .382) % 1, w: 0, h: 0, legs: [], bodies: [] }
-    const fill = cat ? 'var(--bubble-user-bg)' : 'var(--bubble-assistant-bg)'
-    const edge = cat ? CAT.edge : CROW.edge
-    if (cat) {
-      p.tail = mk('g', {}, root)
-      mk('path', { d: 'M-1 2 C8 0 12-8 9-14 C7-17 3-15 5-12 C7-8 4-3-1-3Z', fill: CAT.fur, stroke: CAT.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, p.tail)
-      mk('path', { d: 'M6.5-6 L9.6-7 M7.4-10 L10-11.4', stroke: CAT.dark, 'stroke-width': 1.2, 'stroke-linecap': 'round' }, p.tail)
-    } else {
-      p.tail = mk('g', {}, root)
-      mk('ellipse', { cx: 6, cy: -2, rx: 8, ry: 3.2, transform: 'rotate(-22 0 0)', fill: CROW.black, stroke: 'rgba(255,255,255,.55)', 'stroke-width': .7 }, p.tail)
-      mk('ellipse', { cx: 6, cy: 2.5, rx: 7.4, ry: 2.9, transform: 'rotate(6 0 0)', fill: CROW.black, stroke: 'rgba(255,255,255,.55)', 'stroke-width': .7 }, p.tail)
-      for (let k = 0; k < 2; k++) {   // 鸟脚在身子后面，细细的两根
-        const leg = mk('path', { d: 'M0-6 V3 M0 3 L-4.5 6.5 M0 3 L0 7.5 M0 3 L4 6', fill: 'none', stroke: CROW.beak, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, root)
-        p.legs.push(leg)
-      }
+    const p = { msg, svg, vis: false, time: 0, off: (seq++ * .382) % 1, w: 0, h: 0, paws: [] }
+    p.tail = mk('g', {}, svg)
+    mk('path', { d: 'M-1 2 C8 0 12-8 9-14 C7-17 3-15 5-12 C7-8 4-3-1-3Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, p.tail)
+    mk('path', { d: 'M6.5-6 L9.6-7 M7.4-10 L10-11.4', stroke: C.dark, 'stroke-width': 1.2, 'stroke-linecap': 'round' }, p.tail)
+    for (let k = 0; k < 4; k++) {
+      const g = mk('g', {}, svg)
+      mk('ellipse', { cx: 0, cy: 0, rx: k < 2 ? 5 : 4.6, ry: k < 2 ? 3.9 : 3.6, fill: C.fur, stroke: C.edge, 'stroke-width': 1.3 }, g)
+      mk('path', { d: 'M-1.7 1v1.8 M1.7 1v1.8', stroke: C.edge, 'stroke-width': .9, 'stroke-linecap': 'round' }, g)
+      p.paws.push(g)
     }
-    // 身子＋（猫的）四只脚：先整组粗描边，再同样的形状填色，接缝就没了
-    for (const pass of ['stroke', 'fill']) {
-      const g = mk('g', pass === 'stroke' ? { fill: 'none', stroke: edge, 'stroke-width': 3.2 } : { style: 'fill:' + fill }, root)
-      const body = mk('path', {}, g); p.bodies.push(body)
-      if (cat) for (let k = 0; k < 4; k++) { const e = mk('ellipse', { rx: k < 2 ? 4.6 : 4.2, ry: k < 2 ? 5.4 : 4.8 }, g); (p.paws ||= [[], [], [], []])[k].push(e) }
-    }
-    if (cat) { p.toes = mk('g', { stroke: CAT.edge, 'stroke-width': .9, 'stroke-linecap': 'round' }, root) }
-    p.head = mk('g', {}, root)
-    cat ? catHead(p.head) : crowHead(p.head)
+    p.head = mk('g', {}, svg)
+    head(p.head)
     msg.classList.add('pet')
-    msg.insertBefore(svg, msg.firstChild)
+    msg.appendChild(svg)
     msg._pet = p
     pets.add(p); io.observe(msg); ro.observe(msg)
     fit(p)
@@ -7638,51 +7611,27 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     io.unobserve(p.msg); ro.unobserve(p.msg); pets.delete(p)
     p.svg.remove(); p.msg.classList.remove('pet'); delete p.msg._pet
   }
-  function fit(p) {
-    p.w = p.msg.offsetWidth; p.h = p.msg.offsetHeight
-    p.root.setAttribute('transform', p.cat ? '' : `translate(${p.w} 0) scale(-1 1)`)
-    pose(p)
-  }
-  // 朝左走：落地时脚往后蹬（x 变大），离地时沿弧线往前够
+  function fit(p) { p.w = p.msg.offsetWidth; p.h = p.msg.offsetHeight; pose(p) }
+  // 朝左走：落地时脚往后蹬，离地时沿弧线往前够；后脚步子小
   function foot(t, front) {
-    const ph = ((t % 1) + 1) % 1, stance = front ? .58 : .68
-    if (ph < stance) return { dx: (front ? 3.2 : 1.3) * (2 * ph / stance - 1), lift: 0 }
-    const s = (ph - stance) / (1 - stance)
-    return { dx: (front ? 3.2 : 1.3) * Math.cos(Math.PI * s), lift: (front ? 3.4 : 1.6) * Math.sin(Math.PI * s) }
+    const ph = ((t % 1) + 1) % 1, stance = front ? .58 : .68, s = front ? 3.2 : 1.3
+    if (ph < stance) return { dx: s * (2 * ph / stance - 1), lift: 0 }
+    const q = (ph - stance) / (1 - stance)
+    return { dx: s * Math.cos(Math.PI * q), lift: (front ? 3.2 : 1.5) * Math.sin(Math.PI * q) }
   }
   function pose(p) {
     const { w, h } = p
     if (!w || !h) return
     const t = (p.time / 1150 + p.off) % 1
-    const r = Math.min(13, h / 2)
-    const arch = (.5 - 1.1 * Math.cos(4 * Math.PI * (t - .14))) * Math.min(1, w / 100)
-    const d = `M${r} 0 C${w * .33} ${-arch} ${w * .66} ${-arch} ${w - r} 0 Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0Z`
-    for (const b of p.bodies) b.setAttribute('d', d)
     const nod = Math.cos(4 * Math.PI * (t - .06)), rock = Math.sin(2 * Math.PI * (t - .08))
-    p.head.setAttribute('transform', `translate(${3 + rock * .8} ${-3 + nod * .6}) rotate(${rock * 5})`)
-    if (p.cat) {
-      const xs = [11, Math.min(23, w * .3), Math.max(w - 11, 30), Math.max(w - 22, w * .7)]
-      const ph = [0, .5, .34, .84]
-      let toes = ''
-      p.paws.forEach((pair, k) => {
-        const f = foot(t + ph[k], k < 2)
-        const x = xs[k] + f.dx, y = h - .5 - f.lift
-        for (const e of pair) { e.setAttribute('cx', x); e.setAttribute('cy', y) }
-        if (k % 2 === 0) toes += `M${x - 1.6} ${y + 3.4} v1.6 M${x + 1.6} ${y + 3.4} v1.6 `
-      })
-      p.toes.setAttribute('d', toes)
-      p.toes.setAttribute('fill', 'none')
-      const wag = 14 * Math.sin(2 * Math.PI * (t - .23))
-      p.tail.setAttribute('transform', `translate(${w - 1} ${h * .45}) rotate(${wag})`)
-    } else {
-      const xs = [16, Math.min(32, w * .4)]
-      p.legs.forEach((leg, k) => {
-        const f = foot(t * 1.4 + k * .5, true)
-        leg.setAttribute('transform', `translate(${xs[k] + f.dx * .6} ${h - f.lift * .8})`)
-      })
-      const wag = 8 * Math.sin(2 * Math.PI * (t - .2))
-      p.tail.setAttribute('transform', `translate(${w - 2} ${h * .55}) rotate(${wag})`)
-    }
+    p.head.setAttribute('transform', `translate(${2 + rock * .8} ${-4 + nod * .6}) rotate(${rock * 5})`)
+    const xs = [12, Math.min(25, w * .32), Math.max(w - 12, 32), Math.max(w - 24, w * .68)]
+    const ph = [0, .5, .34, .84]
+    p.paws.forEach((g, k) => {
+      const f = foot(t + ph[k], k < 2)
+      g.setAttribute('transform', `translate(${xs[k] + f.dx} ${h + 1.5 - f.lift})`)
+    })
+    p.tail.setAttribute('transform', `translate(${w - 1} ${h * .45}) rotate(${14 * Math.sin(2 * Math.PI * (t - .23))})`)
   }
   function tick(now) {
     const dt = Math.min(64, Math.max(0, now - prev)); prev = now
@@ -7695,9 +7644,8 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     for (const p of pets) if (p.vis) { prev = performance.now(); raf = requestAnimationFrame(tick); return }
   }
   function scan() {
-    const on = document.body.classList.contains('pet-bubble')
-    if (!on) { for (const p of [...pets]) drop(p); return }
-    document.querySelectorAll('.msg.user, .msg.assistant').forEach(m => {
+    if (!document.body.classList.contains('pet-bubble')) { for (const p of [...pets]) drop(p); return }
+    document.querySelectorAll('.msg.user').forEach(m => {
       const skip = m.classList.contains('sticker-msg') || m.classList.contains('img-msg') || !m.offsetParent
       if (skip && m._pet) drop(m._pet)
       else if (!skip && !m._pet) build(m)
