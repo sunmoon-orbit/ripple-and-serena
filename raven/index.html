@@ -1805,7 +1805,7 @@
         <div class="lh-body"><button type="button" id="lh-av-shape"></button>
           <div class="lh-size"><span>大小</span><input type="range" id="lh-av-size" min="28" max="60" step="2" aria-label="头像大小"><img id="lh-av-preview" alt=""></div></div></div>
       <div class="lh-row" data-k="bubble"><button class="lh-head" type="button"><span class="lh-name">气泡</span><span class="lh-now" id="lh-bub-now"></span><span class="lh-caret">›</span></button>
-        <div class="lh-body"><button type="button" id="lh-pal">调色盘：颜色、文字色、气泡方圆</button><button type="button" id="lh-decor">装扮：气泡与挂件</button></div></div>
+        <div class="lh-body"><button type="button" id="lh-pal">调色盘：颜色、文字色、气泡方圆</button><button type="button" id="lh-decor">装扮：气泡与挂件</button><button type="button" id="lh-pet"></button></div></div>
     </div></div>
     <div id="looks-box" hidden><div id="looks-card">
       <b>装修方案</b>
@@ -7573,11 +7573,14 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     document.body.classList.toggle('pet-bubble', get('raven-pet-bubble'))
     const p = document.getElementById('pet-bubble-btn')
     if (p) p.textContent = '橘猫和小乌鸦：' + (get('raven-pet-bubble') ? '开' : '关')
+    const lp = document.getElementById('lh-pet')
+    if (lp) lp.textContent = '小动物气泡（橘猫和小乌鸦）：' + (get('raven-pet-bubble') ? '开' : '关')
   }
   paint()
   document.getElementById('glass-bubble-btn')?.addEventListener('click', () => { set('raven-glass-bubble', !get('raven-glass-bubble')); paint() })
   document.getElementById('glass-home-btn')?.addEventListener('click', () => { set('raven-glass-home', !get('raven-glass-home')); paint() })
   document.getElementById('pet-bubble-btn')?.addEventListener('click', () => { set('raven-pet-bubble', !get('raven-pet-bubble')); paint() })
+  document.getElementById('lh-pet')?.addEventListener('click', () => { set('raven-pet-bubble', !get('raven-pet-bubble')); paint() })
 })()
 </script>
 </body>

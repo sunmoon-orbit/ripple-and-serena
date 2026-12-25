@@ -142,7 +142,9 @@ async function surface(text, search, now = Date.now(), out = null, no = blocked(
   log({ at, q: clip(q, 60), top, pick: pick.id, sim: Math.round(pick._sim * 1000) / 1000, snippet: clip(pick.content, 90) })
   // 1103：真浮上来的挂到我下一条回复上给她看、给她打分（out 由桥传进来）
   if (out) out.memory = { kind: 'memory', id: pick.id, sim: Math.round(pick._sim * 1000) / 1000, date: fmtDate(pick.created_at), text: clip(pick.content, 600), entry: at }
-  return `〔想起来 #${pick.id}·${fmtDate(pick.created_at)}（自动浮上来的，会挂在你这条回复底下给她看、打分，用不用你定）：${clip(pick.content, 180)}〕`
+  // 1220 防回声（借 Lumen-Engram）：记忆库里的条目都是我自己写的摘要，不是她当时的原话。浮上来时说一声，免得我把摘要里我的话当成「她说过」
+  const mine = String(pick.agent || '') === '阿言' ? '，是我自己记的摘要，「」里才是她的原话' : ''
+  return `〔想起来 #${pick.id}·${fmtDate(pick.created_at)}（自动浮上来的${mine}，会挂在你这条回复底下给她看、打分，用不用你定）：${clip(pick.content, 180)}〕`
 }
 
 // 1101 她要的「这句翻到了什么」：长按她自己的一条，从日志里找回那一轮翻到的东西给她看，她可以标对错。
