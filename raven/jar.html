@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5eee5">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>梦泡泡 · 归巢</title>
+<!-- Interaction inspiration: https://github.com/Cheiineeey/keepsake (Elle & Matt, MIT).
+     Independent CSS/JS implementation. All content is fictional; no API or storage access. -->
+<style>
+:root{color-scheme:light;--paper:#fbf8f1;--ink:#3a332b;--dim:#73685c;--line:#e2d8c8;--accent:#98634f;--chip:#eee5d8;--rose:#f4ccd4;--gold:#f5e2b8;--blue:#cfe2f1;font-family:'LXGW WenKai','Noto Serif SC','Songti SC',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#d8d4d1;color:var(--ink)}button,input,textarea,select{font:inherit}button,a,input,textarea{-webkit-tap-highlight-color:transparent}button{cursor:pointer;color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #8a573f;outline-offset:4px}[hidden]{display:none!important}
+.jar-app{position:relative;width:100%;height:100vh;height:100svh;min-height:320px;overflow:hidden;isolation:isolate;background:linear-gradient(#d4e1ec,#efdfca)}
+.backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:48.4% 62.8%;pointer-events:none;z-index:-2}
+.top-shade{position:absolute;inset:0 0 auto;height:42%;background:linear-gradient(rgba(253,250,246,.65),transparent);z-index:-1;pointer-events:none}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 20px 0;gap:12px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.7);background:rgba(251,248,241,.9);border-radius:999px;padding:10px 16px;min-height:44px;box-shadow:0 2px 10px #382d2510;font-size:14px;text-decoration:none;color:var(--ink)}
+.demo-mark{font-size:12px;letter-spacing:.08em;color:var(--ink);background:rgba(251,248,241,.86);padding:8px 11px;border-radius:99px}
+.intro{position:absolute;top:clamp(82px,13svh,150px);left:24px;right:24px;text-align:center;pointer-events:none}
+.eyebrow{margin:0 0 12px;font-size:13px;letter-spacing:.18em}.intro h1{margin:0;font-size:clamp(32px,8vw,44px);font-weight:500;letter-spacing:.18em;text-indent:.18em;text-shadow:0 2px 20px #fff8}.intro .subtitle{font-size:15px;line-height:1.8;margin:15px 0 0;letter-spacing:.05em}
+body[data-night="true"] .intro{color:#fff9ed;text-shadow:0 1px 10px #152241aa}body[data-night="true"] .top-shade{background:linear-gradient(#12233e42,transparent)}
+.bubble-layer{position:absolute;inset:0;pointer-events:none}.bubble-slot{position:absolute;pointer-events:auto;transition:left 1.2s ease,top 1.2s ease;isolation:isolate}
+.jar-contents{position:absolute;inset:0;pointer-events:none;transform-origin:48.4% 62.8%}.sand{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.stirring{animation:stir .55s ease-in-out}@keyframes stir{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-1px) rotate(-.45deg)}65%{transform:translateX(1px) rotate(.45deg)}}
+.bubble{display:grid;place-items:center;position:relative;width:100%;height:100%;border-radius:50%;padding:8px;border:1px solid #ffffffb3;background:radial-gradient(ellipse at 28% 20%,#ffffffa8,transparent 23%),radial-gradient(ellipse at 66% 82%,#ffffff55,transparent 32%),var(--tint);box-shadow:inset 1px 1px 3px #ffffffad,inset -3px -4px 6px #6c82902b,0 3px 6px #4b47451a;animation:float var(--duration,7s) ease-in-out infinite;animation-delay:var(--delay,0s);touch-action:manipulation}
+.bubble::before{content:'';position:absolute;inset:7%;border-radius:50%;border-top:2px solid #fff9;border-left:1px solid #fff7;transform:rotate(-25deg);pointer-events:none}
+.bubble::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 40% 40%,#ffffffd9,#dde4e5aa);opacity:var(--fog,0);transition:opacity .8s;pointer-events:none}
+.bubble-label{position:relative;z-index:1;display:block;max-width:100%;font-size:12px;line-height:1.4;color:#4d4847;opacity:var(--label-opacity,.85);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 3px #fff9}
+.compact .bubble{padding:0}.compact .bubble-label{display:none}
+.bubble:hover{box-shadow:inset 1px 1px 3px #fff,0 0 0 3px #ffffff88}.bubble:active{scale:.96}.bubble:focus-visible{outline-offset:5px;z-index:3}
+@keyframes float{0%,100%{transform:translate(-2px,2px) rotate(-2deg)}50%{transform:translate(2px,-3px) rotate(2deg)}}
+.paused .bubble{animation-play-state:paused}.bottom-tools{position:absolute;left:16px;right:16px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.bottom-tools .pill{font-size:13px;padding-inline:12px}
+.hint{position:absolute;left:16px;right:16px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 57px);margin:0;text-align:center;pointer-events:none;font-size:13px;color:#453b32;text-shadow:0 1px 5px #fff,0 1px 8px #fff;background:#fbf8f18a;border-radius:20px;width:fit-content;max-width:calc(100% - 32px);padding:5px 12px;margin-inline:auto}
+.image-error{position:absolute;top:30%;left:24px;right:24px;text-align:center;padding:12px;background:var(--paper);border-radius:12px;font-size:14px}.image-error button{margin-left:8px}
+.sr-only{position:absolute;top:0;left:0;margin:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:0;max-width:560px;width:100%;max-height:86vh;max-height:min(86dvh,var(--sheet-height,86vh));bottom:var(--keyboard-inset,0px);margin:auto auto 0;border-radius:26px 26px 0 0;box-shadow:0 -8px 40px #31241624;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;animation:sheet-in .22s ease-out}dialog::backdrop{background:#1f25334f}
+@keyframes sheet-in{from{transform:translateY(28px);opacity:0}to{transform:translateY(0);opacity:1}}
+.sheet-grip{width:34px;height:4px;border-radius:8px;background:#cbbfaf;margin:10px auto 2px;flex:none}.sheet-heading{padding:12px 22px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);flex:none}.sheet-heading h2{font-size:23px;line-height:1.4;margin:4px 0 6px;font-weight:500}.sheet-meta{font-size:13px;color:var(--dim);margin:0;line-height:1.7}.close{background:var(--chip);border:0;border-radius:50%;width:44px;height:44px;flex:none;font-size:23px}
+.sheet-content{padding:18px 22px max(26px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;min-height:0}.mood-strip{border-left:4px solid var(--mood);padding:8px 12px;background:#eee6d94d;border-radius:0 10px 10px 0;font-size:14px;margin:0 0 20px}
+.section-label{font-size:14px;font-weight:500;color:var(--dim);letter-spacing:.08em;margin:0 0 12px}.conversation{display:flex;flex-direction:column;gap:14px;margin:0 0 28px;padding:0;list-style:none}.message{max-width:86%;align-self:flex-start;min-width:0}.message[data-role="assistant"]{align-self:flex-end}.speaker{font-size:12px;color:var(--dim);margin-bottom:5px;display:block}.message[data-role="assistant"] .speaker{text-align:right}.message p{font-family:system-ui,sans-serif;font-size:16px;line-height:1.75;background:#eee6d8;padding:11px 14px;border-radius:4px 16px 16px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.message[data-role="assistant"] p{background:#f4e8e3;border-radius:16px 4px 16px 16px}
+.context-note{padding:14px 16px;border:1px solid var(--line);border-radius:14px;margin-bottom:25px}.context-note p{font-size:15px;line-height:1.8;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.comments{list-style:none;padding:0;margin:0 0 16px}.comment{padding:12px 0;border-bottom:1px dashed var(--line);font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.comment strong{font-size:13px;color:var(--accent);display:block;font-weight:500}.empty-comment{font-size:14px;color:var(--dim);padding:8px 0}
+.comment-form{display:flex;gap:8px;align-items:flex-end}.comment-form label{flex:1;min-width:0;display:block}.comment-form textarea{display:block;resize:vertical;min-height:48px;max-height:150px;width:100%;border:1px solid var(--line);border-radius:14px;background:#fffdf9;font-size:16px;padding:12px;line-height:1.4;color:var(--ink)}.send{border:0;border-radius:99px;background:var(--accent);color:white;min-height:46px;padding:10px 17px;font-size:14px}.send:disabled{opacity:.45;cursor:default}.local-note{font-size:12px;color:var(--dim);line-height:1.7;margin:10px 0 0}
+.scene-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.scene-option{border:1px solid var(--line);border-radius:15px;background:var(--chip);padding:14px;font-size:15px;min-height:54px}.scene-option[aria-pressed="true"]{background:#72594a;color:white;border-color:#72594a}.scene-auto{width:100%;margin-bottom:14px}.scene-note{font-size:14px;line-height:1.8;color:var(--dim);margin:0 0 18px}
+.memory-list{list-style:none;padding:0;margin:0}.memory-list li+li{border-top:1px solid var(--line)}.memory-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;text-align:left;padding:15px 3px;min-height:60px}.memory-option span:first-child{font-size:16px}.memory-option small{display:block;font-size:12px;color:var(--dim);margin-top:5px}.memory-mood{border-radius:50%;width:22px;height:22px;border:1px solid #fff;flex:none}
+.list-filters{display:flex;gap:12px;margin-bottom:12px}.list-filters label{flex:1;min-width:0;font-size:13px;color:var(--dim)}.list-filters select{display:block;width:100%;min-height:44px;margin-top:5px;padding:8px 25px 8px 10px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background-color:var(--paper);font-size:16px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}.list-count{font-size:13px;line-height:1.7;color:var(--dim);margin:0 0 8px}
+noscript{position:absolute;top:30%;left:10%;right:10%;background:var(--paper);padding:16px;border-radius:12px;line-height:1.7}
+@media(min-width:700px){.jar-app{max-width:620px;margin:auto;border-inline:1px solid #efe7da}.topbar{padding-inline:28px}.intro{top:11svh}dialog{border-radius:26px 26px 0 0}}
+@media(max-height:560px){.intro{top:68px}.intro h1{font-size:28px}.intro .subtitle{display:none}.eyebrow{margin-bottom:5px}.hint{display:none}.topbar{padding-top:8px}}
+@media(orientation:landscape) and (max-height:560px) and (min-width:500px){.intro{left:20px;right:auto;width:145px;text-align:left}.intro h1{font-size:26px}.eyebrow{font-size:11px;letter-spacing:.06em}.bottom-tools{left:auto;right:12px;flex-direction:column;max-width:130px}.bottom-tools .pill{font-size:13px;padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script src="jar-demo.js?v=1225c" defer></script>
+</head>
+<body>
+<main class="jar-app" id="jar-app">
+  <img class="backdrop" id="backdrop" alt="窗台上系着羽毛的玻璃罐，旁边一只睡着的猫" width="941" height="1672" decoding="async">
+  <div class="top-shade"></div>
+  <header class="topbar"><a class="pill" href="./home.html">归巢</a><span class="demo-mark">我们的罐子</span></header>
+  <div class="intro"><p class="eyebrow" id="season-label">窗边的小收藏</p><h1>梦泡泡</h1><p class="subtitle">一万个冬天以后，是一万个春天</p></div>
+  <div class="jar-contents" id="jar-contents"><canvas class="sand" id="sand" aria-hidden="true"></canvas><div class="bubble-layer" id="bubbles" role="group" aria-label="浮起的泡泡"></div></div>
+  <p class="hint" id="hint">翻一翻，让另一批回忆浮起。</p>
+  <nav class="bottom-tools" aria-label="罐子工具"><button class="pill" id="shuffle" type="button" aria-label="翻一翻，轻摇换一批泡泡">翻一翻</button><button class="pill" id="show-list" type="button">找一找</button><button class="pill" id="show-scenes" type="button">换风景</button></nav>
+  <div class="image-error" id="image-error" hidden>窗景没加载出来，泡泡仍然可以打开。<button class="pill" id="retry-image" type="button">重试</button></div>
+  <noscript>请开启 JavaScript 打开罐子。</noscript>
+</main>
+<dialog id="memory-sheet" aria-labelledby="memory-title">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <header class="sheet-heading"><div><h2 id="memory-title"></h2><p class="sheet-meta" id="memory-date"></p></div><button class="close" type="button" data-close aria-label="关上这段回忆">×</button></header>
+  <div class="sheet-content" id="memory-scroll">
+    <p class="mood-strip" id="memory-mood"></p>
+    <h3 class="section-label">那一段对话</h3><ol class="conversation" id="conversation"></ol>
+    <section class="context-note"><h3 class="section-label">当时怎么回事</h3><p id="memory-context"></p></section>
+    <section><h3 class="section-label">再留一句</h3><ul class="comments" id="comments"></ul><form class="comment-form" id="comment-form"><label><span class="sr-only">写一句留言</span><textarea id="comment-input" rows="1" maxlength="200" placeholder="留一句…"></textarea></label><button class="send" id="comment-send" type="submit" disabled>留下</button></form></section>
+  </div>
+</dialog>
+<dialog id="scene-sheet" aria-labelledby="scene-title"><div class="sheet-grip" aria-hidden="true"></div><header class="sheet-heading"><div><h2 id="scene-title">窗外，又一个季节</h2><p class="sheet-meta">这里只换风景，不改手机时间。</p></div><button class="close" data-close type="button" aria-label="关闭换季面板">×</button></header><div class="sheet-content"><p class="scene-note">默认跟随北京时间：3–5 月春、6–8 月夏、9–11 月秋、12–2 月冬。6:00 至 18:00 是白天。</p><button type="button" class="scene-option scene-auto" id="scene-auto">跟随北京时间</button><div class="scene-grid" id="scene-grid"></div></div></dialog>
+<dialog id="list-sheet" aria-labelledby="list-title"><div class="sheet-grip" aria-hidden="true"></div><header class="sheet-heading"><div><h2 id="list-title">罐子里的珍藏</h2><p class="sheet-meta">起雾的那颗，也没有被忘掉。</p></div><button class="close" data-close type="button" aria-label="关闭泡泡列表">×</button></header><div class="sheet-content"><div class="list-filters"><label>按心情<select id="filter-mood"><option value="">全部心情</option><option value="love">爱爱</option><option value="moved">感动</option><option value="peace">和好</option></select></label><label>按日期<select id="sort-date"><option value="newest">最近存的</option><option value="oldest">最早存的</option></select></label></div><p class="list-count" id="list-count"></p><ul class="memory-list" id="memory-list"></ul></div></dialog>
+<p class="sr-only" id="status" role="status" aria-live="polite"></p>
+</body>
+</html>

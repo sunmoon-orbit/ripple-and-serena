@@ -1696,6 +1696,22 @@ const server = http.createServer((req, res) => {
     req.on('end', () => { try { const j = JSON.parse(b); notifyFavComment(j.fav_id, j.text) } catch {}; res.writeHead(204); res.end() })
     return
   }
+  // 1225 罐子／梦泡泡：/raven/keepsakes[/…] 转到记忆库 /jar[/…]。不叫 /raven/jar/，那里是罐子页的底图目录
+  const ksM = url.pathname.match(/^\/raven\/keepsakes((?:\/(?:\d+(?:\/(?:open|comments))?|comments\/\d+))?)$/)
+  if (ksM) {
+    if (!externalAuthed(req, url)) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'unauthorized' })); return }
+    if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) { res.writeHead(405); res.end(); return }
+    const headers = { Authorization: `Bearer ${MOON_TOKEN}` }
+    for (const h of ['content-type', 'content-length']) if (req.headers[h]) headers[h] = req.headers[h]
+    const up = http.request({ hostname: '127.0.0.1', port: 3210, method: req.method, headers, path: '/jar' + ksM[1] }, r => {
+      let body = ''
+      r.on('data', c => { body += c })
+      r.on('end', () => { res.writeHead(r.statusCode, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' }); res.end(body) })
+    })
+    up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '罐子暂时打不开' })) })
+    req.pipe(up)
+    return
+  }
   // 1204：评论 GET|POST /raven/favorites/<id>/comments ／ DELETE /raven/favorites/comments/<cid>
   const favCm = url.pathname.match(/^\/raven\/favorites\/(\d+)\/comments$/)
   const favCd = url.pathname.match(/^\/raven\/favorites\/comments\/(\d+)$/)

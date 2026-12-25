@@ -6198,6 +6198,49 @@ async function toggleFavorite(msgEl, key, on) {
   } catch { showFavToast('没收上，等会儿再试') }
 }
 function showFavToast(t) { rvToast(t, t.startsWith('收进') ? '★' : t.startsWith('取消') ? '☆' : '✦') }
+
+// ── 罐子／梦泡泡（1225）：长按「罐子」→ 选心情、起名字 → 这一条连同前面三句、后面两句存进去 ──
+function jarContextFor(msgEl) {
+  const all = [...document.querySelectorAll('.msg.user, .msg.assistant')].filter(e => typeof e._favText === 'string' && !e.classList.contains('call-record'))
+  const i = all.indexOf(msgEl)
+  const pick = i < 0 ? [msgEl] : all.slice(Math.max(0, i - 3), i + 3)
+  return pick.map(e => ({ role: e.classList.contains('user') ? 'user' : 'assistant', text: e._favText, at: '' }))
+}
+function openJarSheet(msgEl, key) {
+  document.getElementById('jar-sheet')?.remove()
+  const wrap = document.createElement('div'); wrap.id = 'jar-sheet'
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,20,30,.35);display:flex;align-items:flex-end;justify-content:center'
+  const moods = [['love', '爱爱', '#F4CCD4'], ['moved', '感动', '#F5E2B8'], ['peace', '和好', '#CFE2F1']]
+  const first = String(msgEl._favText || '').replace(/\s+/g, ' ').replace(/\[[^\]]*\]/g, '').trim().slice(0, 12)
+  wrap.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card,#faf6f0);color:var(--text,#2b2622);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.15)">
+    <div style="font-weight:600;margin-bottom:12px">放进罐子</div>
+    <div class="jar-moods" style="display:flex;gap:8px;margin-bottom:12px">${moods.map(([v, l, c], n) => `<button type="button" data-m="${v}" style="flex:1;padding:10px 0;border-radius:999px;border:2px solid ${n === 0 ? '#9a8f84' : 'transparent'};background:${c};color:#3a332d;font-size:15px">${l}</button>`).join('')}</div>
+    <input id="jar-title" maxlength="40" placeholder="给这颗泡起个名字" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.7);font-size:15px;color:inherit">
+    <div style="font-size:12px;opacity:.6;margin:8px 2px 14px">会连同前面三句、后面两句一起放进去。</div>
+    <div style="display:flex;gap:10px"><button type="button" data-x style="flex:1;padding:11px;border-radius:12px;border:0;background:rgba(0,0,0,.06);color:inherit;font-size:15px">算了</button><button type="button" data-ok style="flex:2;padding:11px;border-radius:12px;border:0;background:#3a332d;color:#fff;font-size:15px">放进去</button></div></div>`
+  document.body.appendChild(wrap)
+  let mood = 'love'
+  const input = wrap.querySelector('#jar-title'); input.value = first
+  wrap.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+    mood = b.dataset.m; wrap.querySelectorAll('[data-m]').forEach(x => { x.style.borderColor = x === b ? '#9a8f84' : 'transparent' })
+  }))
+  const close = () => wrap.remove()
+  wrap.addEventListener('click', e => { if (e.target === wrap) close() })
+  wrap.querySelector('[data-x]').addEventListener('click', close)
+  wrap.querySelector('[data-ok]').addEventListener('click', async () => {
+    const title = input.value.trim()
+    if (!title) { input.focus(); return }
+    const ok = wrap.querySelector('[data-ok]'); ok.disabled = true; ok.textContent = '放着…'
+    try {
+      const r = await fetch('/raven/keepsakes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || '') },
+        body: JSON.stringify({ title, mood, messages: jarContextFor(msgEl), anchor_key: key, source: 'raven', saved_by: '阿颖' }) })
+      if (r.status === 409) { close(); rvToast('这一段已经在罐子里了', '✦'); return }
+      if (!r.ok) throw new Error()
+      close(); rvToast('放进罐子了，首页「罐子」里看', '✦')
+    } catch { ok.disabled = false; ok.textContent = '放进去'; rvToast('没放进去，等会儿再试', '✦') }
+  })
+  setTimeout(() => input.focus(), 50)
+}
 loadFavKeys()
 
 function openReactPop(msgEl) {
@@ -6304,6 +6347,11 @@ function openReactPop(msgEl) {
     fb.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${faved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`
     fb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); toggleFavorite(msgEl, key, !faved) })
     reactPop.appendChild(fb)
+    // 罐子（1225）：难忘的那一段连同前后几句存进梦泡泡，和收藏分开一本
+    const jb = document.createElement('button'); jb.type = 'button'; jb.className = 'react-quote'; jb.title = '放进罐子'; jb.dataset.label = '罐子'
+    jb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="M9.5 5.5v1.5C6.5 8 5 10.5 5 13.5 5 18 8 21.5 12 21.5s7-3.5 7-8c0-3-1.5-5.5-4.5-6.5V5.5"/><circle cx="12" cy="15" r="1.8"/></svg>'
+    jb.addEventListener('click', ev => { ev.stopPropagation(); closeReactPop(); openJarSheet(msgEl, key) })
+    reactPop.appendChild(jb)
   }
   // 编辑（1006）：只有她自己的消息有，哪一条都行，不限最近一条
   if (msgEl.classList.contains('user') && !msgEl.classList.contains('call-record') && typeof msgEl._raw === 'string') {
