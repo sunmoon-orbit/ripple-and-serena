@@ -993,6 +993,27 @@ export function getMemoryToolDefinitions() {
         required: ['message'],
       },
     },
+    {
+      name: 'keepsake_jar',
+      description:
+        '罐子（梦泡泡）：和阿颖共用的玻璃罐，装难忘的瞬间（爱爱、感动、和好），和收藏是分开的两本，归巢首页「罐子」里看。' +
+        'list 看罐子里有什么；put 放一颗进去：挑一段真发生过的对话原话（她的和我的，3-8 句），起个短名字、选心情。' +
+        '真觉得「这一段想留一辈子」才放，一天最多一颗；放了不用在回复里预告，她自己会翻到。不放编的、不改写原话。',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list', 'put'] },
+          title: { type: 'string', description: 'put 用：泡泡的名字，2-12 字' },
+          mood: { type: 'string', enum: ['love', 'moved', 'peace'], description: 'put 用：love 爱爱 / moved 感动 / peace 和好' },
+          lines: {
+            type: 'array',
+            description: 'put 用：那一段对话原话，按先后顺序',
+            items: { type: 'object', properties: { who: { type: 'string', enum: ['阿颖', '涟言'] }, text: { type: 'string' } }, required: ['who', 'text'] },
+          },
+        },
+        required: ['action'],
+      },
+    },
   ]
 }
 
@@ -1349,6 +1370,27 @@ export async function executeMemoryTool(toolName, args, config) {
       ].join('\n')
     } catch (e) {
       return `清单操作失败: ${e.message}`
+    }
+  }
+  if (toolName === 'keepsake_jar') {
+    try {
+      if (args.action === 'put') {
+        const title = String(args.title || '').trim()
+        const messages = (Array.isArray(args.lines) ? args.lines : []).filter((l) => l && String(l.text || '').trim())
+          .map((l) => ({ role: l.who === '阿颖' ? 'user' : 'assistant', text: String(l.text) }))
+        if (!title || !messages.length) return '放罐子失败: 要有名字和至少一句原话'
+        const res = await request(config.baseUrl, '/jar', {
+          method: 'POST', headers: headers(config.apiToken),
+          body: JSON.stringify({ title, mood: args.mood, messages, source: 'yanji', saved_by: '涟言' }),
+        })
+        return `放进罐子了（第 ${res.id} 颗「${res.title}」）。不必在回复里预告，她在归巢首页「罐子」里会看到。`
+      }
+      const rows = await request(config.baseUrl, '/jar', { headers: headers(config.apiToken) })
+      if (!rows.length) return '罐子还是空的。'
+      const ML = { love: '爱爱', moved: '感动', peace: '和好' }
+      return rows.slice(0, 30).map((r) => `#${r.id}「${r.title}」${ML[r.mood] || r.mood}｜${r.saved_by}放的｜${String(r.created_at).slice(0, 10)}｜${r.messages.length} 句`).join('\n')
+    } catch (e) {
+      return `罐子操作失败: ${e.message}`
     }
   }
   if (toolName === 'send_heart_card') {

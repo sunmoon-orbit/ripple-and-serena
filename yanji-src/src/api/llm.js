@@ -317,7 +317,7 @@ async function executeToolRaw(name, args, { searchConfig, moonMemoryConfig, mcpS
   // 心意卡等于从上线起就没通过言叽发出去过。改成查定义表根治，以后加工具只登记两处。
   if (getMemoryToolDefinitions().some((t) => t.name === name)) {
     const statusMap = {
-      send_heart_card: '写心意卡...', daily_checklist: '记小票...', period_tracker: '看小月历...',
+      send_heart_card: '写心意卡...', keepsake_jar: '翻罐子...', daily_checklist: '记小票...', period_tracker: '看小月历...',
       list_letters: '翻信匣...', read_letter: '展开信纸...', annotate_letter: '在信上划线...',
       letter_inbox: '看谁在等回信...',
       check_weather: '抬头看天...', list_event_scrolls: '翻事件卷...', read_event_scroll: '展开卷轴...',

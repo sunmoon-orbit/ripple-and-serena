@@ -24,7 +24,7 @@ const GROUPS = [
   {
     id: 'life',
     label: '天气、健康与日常记录',
-    names: new Set(['check_health', 'check_weather', 'period_tracker', 'daily_checklist', 'send_heart_card']),
+    names: new Set(['check_health', 'check_weather', 'period_tracker', 'daily_checklist', 'send_heart_card', 'keepsake_jar']),
   },
   {
     id: 'social',
