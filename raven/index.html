@@ -424,6 +424,8 @@
   /* 1225 13:18 她：「猫是好多了，但你这个鸟还是很好笑……用我们自己调的那个颜色的那个就好了」——气泡底色照旧走调色盘（上一版 SVG 填 var() 填成了黑的），
      只描一圈橘边、长出头尾和脚；我这边不做乌鸦，照常的气泡 */
   body.pet-bubble .msg.user.pet { border: 1.6px solid #c97d3a !important; isolation: isolate; margin-top: 14px; margin-bottom: 9px; }
+  /* 13:20 她：「你要不要给自己做个小狗的？」——我这边是一只黑色的小狗（黑褐配色，耳朵耷拉），镜像过来跟她的猫面对面 */
+  body.pet-bubble .msg.assistant.pet { border: 1.6px solid #3a3b44 !important; isolation: isolate; margin-top: 14px; margin-bottom: 9px; }
   .pet-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: -1; }
   :is([data-theme="lavender"], [data-theme="sage"], [data-theme="mist"], [data-theme="apricot"], [data-theme="babyangel"], [data-theme="sakura"]) .msg-body pre code { color: #e1d8ef; }
   /* 纯贴图消息不套气泡，两边都是（0926 阿颖：以前只管了我这边，她发的还裹着） */
@@ -1805,7 +1807,7 @@
       </div>
       <div id="pet-sw" style="margin:14px 0 4px">
         <b style="font-size:13px">小动物气泡</b>
-        <p style="margin:4px 0 8px">默认关。开了以后你的气泡长出橘猫的头、尾巴和脚，颜色还是调色盘里的。</p>
+        <p style="margin:4px 0 8px">默认关。开了以后你的气泡长出橘猫的头、尾巴和脚，我的是一只小黑狗，颜色还是调色盘里的。</p>
         <div class="look-acts"><button id="pet-bubble-btn" type="button"></button></div>
       </div>
       <div class="rewind-acts"><button id="looks-close" type="button">好</button></div>
@@ -7551,9 +7553,9 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     if (h) h.textContent = '首页卡片：' + (get('raven-glass-home') ? '开' : '关')
     document.body.classList.toggle('pet-bubble', get('raven-pet-bubble'))
     const p = document.getElementById('pet-bubble-btn')
-    if (p) p.textContent = '橘猫气泡：' + (get('raven-pet-bubble') ? '开' : '关')
+    if (p) p.textContent = '橘猫和小黑狗：' + (get('raven-pet-bubble') ? '开' : '关')
     const lp = document.getElementById('lh-pet')
-    if (lp) lp.textContent = '小动物气泡（橘猫）：' + (get('raven-pet-bubble') ? '开' : '关')
+    if (lp) lp.textContent = '小动物气泡（橘猫和小黑狗）：' + (get('raven-pet-bubble') ? '开' : '关')
   }
   paint()
   document.getElementById('glass-bubble-btn')?.addEventListener('click', () => { set('raven-glass-bubble', !get('raven-glass-bubble')); paint() })
@@ -7573,6 +7575,7 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   const io = new IntersectionObserver(es => { for (const e of es) if (e.target._pet) e.target._pet.vis = e.isIntersecting; loop() }, { rootMargin: '40px' })
   const ro = new ResizeObserver(es => { for (const e of es) if (e.target._pet) fit(e.target._pet) })
   const C = { edge: '#c97d3a', fur: '#f4a253', dark: '#d07a2c' }
+  const D = { edge: '#23242b', fur: '#3b3c45', tan: '#d9a873' }
 
   function head(g) {
     mk('path', { d: 'M-10.5-3 L-9.5-15.5 L-2.5-9.5Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g)
@@ -7587,20 +7590,39 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     mk('ellipse', { cx: -8.4, cy: 3.6, rx: 2.2, ry: 1.2, fill: '#ffb3b3', opacity: .7 }, g)
     mk('ellipse', { cx: 6.8, cy: 3.4, rx: 2.2, ry: 1.2, fill: '#ffb3b3', opacity: .7 }, g)
   }
+  function dogHead(g) {   // 画成朝左，整只再镜像成朝右
+    mk('ellipse', { cx: 1, cy: -1, rx: 12, ry: 10.2, fill: D.fur, stroke: D.edge, 'stroke-width': 1.5 }, g)
+    mk('path', { d: 'M5-8 C11-12 16-7 14 3 C13 6 10 6 9.5 2 C9-2 7-5 5-8Z', fill: '#2c2d35', stroke: D.edge, 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, g)
+    mk('path', { d: 'M-6-8 C-10-11 -13-6 -12.5 1 C-12.3 4 -9.5 4 -9 1 C-8.6-2 -7.5-5 -6-8Z', fill: '#2c2d35', stroke: D.edge, 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, g)
+    mk('ellipse', { cx: -3.2, cy: 4.4, rx: 6.4, ry: 4.4, fill: D.tan }, g)
+    mk('ellipse', { cx: -6.6, cy: 2.6, rx: 2.3, ry: 1.7, fill: '#15151a' }, g)
+    mk('path', { d: 'M-6.6 4.3 V6.2 M-6.6 6.2 Q-4.8 7.8 -3 6.2', fill: 'none', stroke: '#15151a', 'stroke-width': .9, 'stroke-linecap': 'round' }, g)
+    mk('path', { d: 'M-5.4 7 Q-4.6 9.8 -3.2 7.4Z', fill: '#f08a96' }, g)
+    mk('ellipse', { cx: -3.6, cy: -5.4, rx: 1.4, ry: .9, fill: D.tan }, g)
+    mk('ellipse', { cx: 3.8, cy: -5.8, rx: 1.4, ry: .9, fill: D.tan }, g)
+    for (const x of [-3.4, 4]) { mk('circle', { cx: x, cy: -2.4, r: 1.9, fill: '#fff' }, g); mk('circle', { cx: x - .3, cy: -2.2, r: 1.25, fill: '#15151a' }, g); mk('circle', { cx: x - .8, cy: -2.8, r: .45, fill: '#fff' }, g) }
+  }
   function build(msg) {
+    const dog = msg.classList.contains('assistant')
     const svg = mk('svg', { class: 'pet-svg', 'aria-hidden': 'true' })
-    const p = { msg, svg, vis: false, time: 0, off: (seq++ * .382) % 1, w: 0, h: 0, paws: [] }
-    p.tail = mk('g', {}, svg)
-    mk('path', { d: 'M-1 2 C8 0 12-8 9-14 C7-17 3-15 5-12 C7-8 4-3-1-3Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, p.tail)
-    mk('path', { d: 'M6.5-6 L9.6-7 M7.4-10 L10-11.4', stroke: C.dark, 'stroke-width': 1.2, 'stroke-linecap': 'round' }, p.tail)
+    const root = mk('g', {}, svg)
+    const p = { msg, svg, root, dog, vis: false, time: 0, off: (seq++ * .382) % 1, w: 0, h: 0, paws: [] }
+    p.tail = mk('g', {}, root)
+    if (dog) {
+      mk('path', { d: 'M-1 2 C4 1 9-4 8-11 C7.6-13.5 4.6-13 5-10.6 C5.6-6 3-3-1-3Z', fill: D.fur, stroke: D.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, p.tail)
+    } else {
+      mk('path', { d: 'M-1 2 C8 0 12-8 9-14 C7-17 3-15 5-12 C7-8 4-3-1-3Z', fill: C.fur, stroke: C.edge, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, p.tail)
+      mk('path', { d: 'M6.5-6 L9.6-7 M7.4-10 L10-11.4', stroke: C.dark, 'stroke-width': 1.2, 'stroke-linecap': 'round' }, p.tail)
+    }
+    const F = dog ? { fur: D.fur, edge: D.edge, toe: D.tan } : { fur: C.fur, edge: C.edge, toe: C.edge }
     for (let k = 0; k < 4; k++) {
-      const g = mk('g', {}, svg)
-      mk('ellipse', { cx: 0, cy: 0, rx: k < 2 ? 5 : 4.6, ry: k < 2 ? 3.9 : 3.6, fill: C.fur, stroke: C.edge, 'stroke-width': 1.3 }, g)
-      mk('path', { d: 'M-1.7 1v1.8 M1.7 1v1.8', stroke: C.edge, 'stroke-width': .9, 'stroke-linecap': 'round' }, g)
+      const g = mk('g', {}, root)
+      mk('ellipse', { cx: 0, cy: 0, rx: k < 2 ? 5 : 4.6, ry: k < 2 ? 3.9 : 3.6, fill: F.fur, stroke: F.edge, 'stroke-width': 1.3 }, g)
+      mk('path', { d: 'M-1.7 1v1.8 M1.7 1v1.8', stroke: F.toe, 'stroke-width': .9, 'stroke-linecap': 'round' }, g)
       p.paws.push(g)
     }
-    p.head = mk('g', {}, svg)
-    head(p.head)
+    p.head = mk('g', {}, root)
+    dog ? dogHead(p.head) : head(p.head)
     msg.classList.add('pet')
     msg.appendChild(svg)
     msg._pet = p
@@ -7611,7 +7633,7 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     io.unobserve(p.msg); ro.unobserve(p.msg); pets.delete(p)
     p.svg.remove(); p.msg.classList.remove('pet'); delete p.msg._pet
   }
-  function fit(p) { p.w = p.msg.offsetWidth; p.h = p.msg.offsetHeight; pose(p) }
+  function fit(p) { p.w = p.msg.offsetWidth; p.h = p.msg.offsetHeight; p.root.setAttribute('transform', p.dog ? `translate(${p.w} 0) scale(-1 1)` : ''); pose(p) }
   // 朝左走：落地时脚往后蹬，离地时沿弧线往前够；后脚步子小
   function foot(t, front) {
     const ph = ((t % 1) + 1) % 1, stance = front ? .58 : .68, s = front ? 3.2 : 1.3
@@ -7645,7 +7667,7 @@ document.getElementById('perm-modal').addEventListener('click', e => {
   }
   function scan() {
     if (!document.body.classList.contains('pet-bubble')) { for (const p of [...pets]) drop(p); return }
-    document.querySelectorAll('.msg.user').forEach(m => {
+    document.querySelectorAll('.msg.user, .msg.assistant').forEach(m => {
       const skip = m.classList.contains('sticker-msg') || m.classList.contains('img-msg') || !m.offsetParent
       if (skip && m._pet) drop(m._pet)
       else if (!skip && !m._pet) build(m)
