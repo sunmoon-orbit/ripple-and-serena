@@ -418,6 +418,34 @@
     background: linear-gradient(180deg, color-mix(in srgb, var(--bubble-assistant-bg) 62%, transparent), color-mix(in srgb, var(--bubble-assistant-bg) 42%, transparent));
   }
   body.glass-bubble .msg.sticker-msg { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+  /* 1225 小动物气泡（外观里开关，默认关）：她的是橘猫（阿桃那样），我的是小乌鸦；字越长身子越长，脚在底下倒腾。
+     装扮（decor.css）占了 .msg::before，这里只用 ::after，一个伪元素叠几层背景 */
+  body.pet-bubble .msg:is(.user,.assistant):not(.sticker-msg):not(.img-msg) { margin-top: 10px; margin-bottom: 8px; }
+  body.pet-bubble .msg:is(.user,.assistant):not(.sticker-msg):not(.img-msg)::after {
+    content: ''; position: absolute; left: -15px; right: -15px; top: -12px; bottom: -9px; pointer-events: none; z-index: 1;
+    background-repeat: no-repeat; animation: petStep .7s ease-in-out infinite alternate;
+  }
+  body.pet-bubble .msg.user:not(.sticker-msg):not(.img-msg)::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='16' viewBox='0 0 40 16'%3E%3Cpath d='M3 16 L8 2 L16 16Z' fill='%23f0a04b' stroke='%23b8651f' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M7 15 L9 7 L13 15Z' fill='%23f6b3b0'/%3E%3Cpath d='M24 16 L32 2 L37 16Z' fill='%23f0a04b' stroke='%23b8651f' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M27 15 L31 7 L33 15Z' fill='%23f6b3b0'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24' viewBox='0 0 16 24'%3E%3Cpath d='M15 21 C3 21 2 9 7 3' stroke='%23b8651f' stroke-width='5.4' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 21 C3 21 2 9 7 3' stroke='%23f0a04b' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cellipse cx='7' cy='4.5' rx='6.2' ry='3.9' fill='%23f0a04b' stroke='%23b8651f' stroke-width='1.1'/%3E%3Cpath d='M5 6.6v-2M9 6.6v-2' stroke='%23b8651f' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cellipse cx='7' cy='4.5' rx='6.2' ry='3.9' fill='%23f0a04b' stroke='%23b8651f' stroke-width='1.1'/%3E%3Cpath d='M5 6.6v-2M9 6.6v-2' stroke='%23b8651f' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-position: calc(100% - 22px) 0, 0 calc(100% - 4px), 30px 100%, calc(100% - 40px) 100%;
+  }
+  body.pet-bubble .msg.assistant:not(.sticker-msg):not(.img-msg)::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='13' viewBox='0 0 24 13'%3E%3Cpath d='M6 13 C5 8 3 5 1 3 C5 4 8 8 9 13Z M11 13 C11 7 12 4 14 1 C15 5 15 9 14 13Z M16 13 C17 9 19 6 23 5 C21 8 20 11 19 13Z' fill='%2322232b' stroke='rgba%28255%2C255%2C255%2C.55%29' stroke-width='.6'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M0 4 L14 0 L12 5 L16 7 L2 9Z' fill='%2322232b' stroke='rgba%28255%2C255%2C255%2C.55%29' stroke-width='.6'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M8 0v5 M8 5 L2 9 M8 5 L8 10 M8 5 L14 9' stroke='%2322232b' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M8 0v5 M8 5 L2 9 M8 5 L8 10 M8 5 L14 9' stroke='%2322232b' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+    background-position: 24px 0, 100% calc(100% - 6px), 30px 100%, 52px 100%;
+  }
+  @keyframes petStep { to { translate: 0 -1.5px; } }
+  body.pet-bubble .msg.user:not(.sticker-msg):not(.img-msg)::after { animation-name: petStepU; }
+  body.pet-bubble .msg.assistant:not(.sticker-msg):not(.img-msg)::after { animation-name: petStepA; }
+  @keyframes petStepU {
+    from { background-position: calc(100% - 22px) 0, 0 calc(100% - 4px), 30px 100%, calc(100% - 40px) calc(100% - 3px); }
+    to   { background-position: calc(100% - 22px) 1px, 2px calc(100% - 6px), 30px calc(100% - 3px), calc(100% - 40px) 100%; }
+  }
+  @keyframes petStepA {
+    from { background-position: 24px 0, 100% calc(100% - 6px), 30px 100%, 52px calc(100% - 3px); }
+    to   { background-position: 24px 1px, calc(100% - 2px) calc(100% - 4px), 30px calc(100% - 3px), 52px 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { body.pet-bubble .msg::after { animation: none !important; } }
   :is([data-theme="lavender"], [data-theme="sage"], [data-theme="mist"], [data-theme="apricot"], [data-theme="babyangel"], [data-theme="sakura"]) .msg-body pre code { color: #e1d8ef; }
   /* 纯贴图消息不套气泡，两边都是（0926 阿颖：以前只管了我这边，她发的还裹着） */
   .msg.sticker-msg { background: none; border: none; padding: 2px 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -1795,6 +1823,11 @@
         <b style="font-size:13px">玻璃质感（液态玻璃）</b>
         <p style="margin:4px 0 8px">默认关，你满意现在的就不用动。聊天气泡是更透更糊；首页卡片还会有边缘折射（要有壁纸才看得出）。</p>
         <div class="look-acts"><button id="glass-bubble-btn" type="button"></button><button id="glass-home-btn" type="button"></button></div>
+      </div>
+      <div id="pet-sw" style="margin:14px 0 4px">
+        <b style="font-size:13px">小动物气泡</b>
+        <p style="margin:4px 0 8px">默认关。开了以后你的气泡是一只橘猫，我的是一只小乌鸦，脚在底下倒腾。</p>
+        <div class="look-acts"><button id="pet-bubble-btn" type="button"></button></div>
       </div>
       <div class="rewind-acts"><button id="looks-close" type="button">好</button></div>
     </div></div>
@@ -7537,10 +7570,14 @@ document.getElementById('perm-modal').addEventListener('click', e => {
     const b = document.getElementById('glass-bubble-btn'), h = document.getElementById('glass-home-btn')
     if (b) b.textContent = '聊天气泡：' + (get('raven-glass-bubble') ? '开' : '关')
     if (h) h.textContent = '首页卡片：' + (get('raven-glass-home') ? '开' : '关')
+    document.body.classList.toggle('pet-bubble', get('raven-pet-bubble'))
+    const p = document.getElementById('pet-bubble-btn')
+    if (p) p.textContent = '橘猫和小乌鸦：' + (get('raven-pet-bubble') ? '开' : '关')
   }
   paint()
   document.getElementById('glass-bubble-btn')?.addEventListener('click', () => { set('raven-glass-bubble', !get('raven-glass-bubble')); paint() })
   document.getElementById('glass-home-btn')?.addEventListener('click', () => { set('raven-glass-home', !get('raven-glass-home')); paint() })
+  document.getElementById('pet-bubble-btn')?.addEventListener('click', () => { set('raven-pet-bubble', !get('raven-pet-bubble')); paint() })
 })()
 </script>
 </body>
