@@ -1529,6 +1529,11 @@
   .rvf-btns .rvf-like svg { width: 22px; height: 22px; }
   .rvf-btns .rvf-like.on { color: #e08a9a; }
   .rvf-like-spacer { width: 34px; flex-shrink: 0; }
+  /* 播放模式（1226 她要的，像网易云那颗）：顺序 → 列表循环 → 单曲循环 → 随机，占原来右边那块空位 */
+  .rvf-btns .rvf-mode svg { width: 22px; height: 22px; }
+  .rvf-btns .rvf-mode.on { color: var(--accent); }
+  .rvf-mode-tip { height: 16px; margin-top: 4px; font-size: 11.5px; color: var(--text-dim); opacity: 0; transition: opacity .3s; }
+  .rvf-mode-tip.show { opacity: 1; }
 
 
   /* 打码贴纸（1015，她在小红书看到别人家有）：贴纸都是不透明的整块，盖住就是真盖住，不像模糊、马赛克那样能还原 */
@@ -1854,8 +1859,9 @@
         <button class="rvf-prev" type="button" aria-label="上一首" hidden><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="19,20 9,12 19,4"/><rect x="5" y="4" width="3" height="16"/></svg></button>
         <button class="rvf-play" type="button" aria-label="播放/暂停"></button>
         <button class="rvf-next" type="button" aria-label="下一首" hidden><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/><rect x="16" y="4" width="3" height="16"/></svg></button>
-        <span class="rvf-like-spacer" aria-hidden="true"></span>
+        <button class="rvf-mode" type="button" aria-label="播放模式"></button>
       </div>
+      <div class="rvf-mode-tip" aria-live="polite"></div>
     </div>
     <div id="mask-tray" hidden>
       <div class="mask-list"></div>
@@ -2270,7 +2276,59 @@ async function rvResolve(t) {
 }
 
 // ── 播放器 ──
-const rvMusic = { queue: [], idx: -1, track: null, lyrics: [], loading: false, seq: 0 }
+const rvMusic = { queue: [], idx: -1, track: null, lyrics: [], loading: false, seq: 0, order: null }
+// ── 播放模式（1226）──
+// seq 顺序放完就停 / loop 列表循环 / one 单曲循环 / shuffle 随机。
+// 随机只在当前播放队列里洗牌（不是整个曲库）：开随机或队列变了就把队列洗一遍，当前这首排第一，
+// 按洗好的顺序往下放，一轮里每首一次、概率一样；放完一轮再洗一遍接着放（像网易云）
+const RV_MODES = ['seq', 'loop', 'one', 'shuffle']
+const RV_MODE_NAME = { seq: '顺序播放', loop: '列表循环', one: '单曲循环', shuffle: '随机播放' }
+const RV_MODE_SVG = {
+  seq: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3,13h2v-2H3v2zM3,17h2v-2H3v2zM3,9h2V7H3v2zM7,13h14v-2H7v2zM7,17h14v-2H7v2zM7,7v2h14V7H7z"/></svg>',
+  loop: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4z"/></svg>',
+  one: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4zM13,15V9h-1l-2,1v1h1.5v4H13z"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.41zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5V4h-5.5zM14.83,13.41l-1.41,1.41 3.13,3.13L14.5,20H20v-5.5l-2.04,2.04 -3.13,-3.13z"/></svg>',
+}
+let rvMode = (() => { try { const m = localStorage.getItem('raven-music-mode'); return RV_MODES.includes(m) ? m : 'seq' } catch { return 'seq' } })()
+function rvShuffleOrder(first) {
+  const rest = rvMusic.queue.map((_, i) => i).filter(i => i !== first)
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]] }
+  return first >= 0 ? [first, ...rest] : rest
+}
+function rvOrder() {
+  if (!rvMusic.order || rvMusic.order.length !== rvMusic.queue.length) rvMusic.order = rvShuffleOrder(rvMusic.idx)
+  return rvMusic.order
+}
+// 下一首（d=1）/上一首（d=-1）该放队列里第几首；auto=true 是一首放完自动接，单曲循环只在这时候原地重放
+function rvNextIdx(d, auto) {
+  const n = rvMusic.queue.length, i = rvMusic.idx
+  if (!n) return null
+  if (rvMode === 'one' && auto) return i
+  if (rvMode === 'shuffle' && n > 1) {
+    const o = rvOrder(), pos = o.indexOf(i)
+    if (d > 0 && pos >= o.length - 1) { rvMusic.order = rvShuffleOrder(-1); if (rvMusic.order[0] === i) rvMusic.order.push(rvMusic.order.shift()); return rvMusic.order[0] }
+    if (d < 0 && pos <= 0) return null
+    return o[pos + d]
+  }
+  const j = i + d
+  if (j >= 0 && j < n) return j
+  if (rvMode === 'loop' || rvMode === 'one') return (j + n) % n
+  return null
+}
+function rvCanSkip(d) { const j = rvNextIdx(d, false); return j !== null && (j !== rvMusic.idx || rvMusic.queue.length === 1 && rvMode !== 'seq') }
+function rvSetMode(m, tip) {
+  rvMode = RV_MODES.includes(m) ? m : 'seq'
+  try { localStorage.setItem('raven-music-mode', rvMode) } catch {}
+  if (rvMode === 'shuffle') rvMusic.order = rvShuffleOrder(rvMusic.idx)
+  try { window.RoostNative && typeof window.RoostNative.setPlayMode === 'function' && window.RoostNative.setPlayMode(rvMode) } catch {}
+  rvRenderBar(); rvRenderFull()
+  if (tip) {
+    const el = document.querySelector('#rv-full .rvf-mode-tip')
+    if (el && !document.getElementById('rv-full').hidden) { el.textContent = RV_MODE_NAME[rvMode]; el.classList.add('show'); clearTimeout(rvSetMode.t); rvSetMode.t = setTimeout(() => el.classList.remove('show'), 1400) }
+    else rvToast(RV_MODE_NAME[rvMode])
+  }
+}
+function rvCycleMode() { rvSetMode(RV_MODES[(RV_MODES.indexOf(rvMode) + 1) % RV_MODES.length], true) }
 let rvAudio = null
 function rvAudioEl() {
   if (rvAudio) return rvAudio
@@ -2280,7 +2338,12 @@ function rvAudioEl() {
   rvAudio.addEventListener('play', rvRenderBar)
   rvAudio.addEventListener('pause', rvRenderBar)
   for (const ev of ['play', 'pause', 'loadedmetadata', 'seeked']) rvAudio.addEventListener(ev, rvNativeSync)
-  rvAudio.addEventListener('ended', () => { if (rvMusic.idx < rvMusic.queue.length - 1) rvPlayAt(rvMusic.idx + 1) })
+  rvAudio.addEventListener('ended', () => {
+    const j = rvNextIdx(1, true)
+    if (j === null) return
+    if (j === rvMusic.idx) { rvAudio.currentTime = 0; rvAudio.play().catch(() => {}) }   // 单曲循环、或队列只有一首时的循环
+    else rvPlayAt(j)
+  })
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => rvAudio.play())
@@ -2298,6 +2361,7 @@ function rvNativeSync() {
   try {
     const t = rvMusic.track
     if (!t) { N.clearNowPlaying(); return }
+    if (typeof N.setPlayMode === 'function' && rvNativeSync.mode !== rvMode) { rvNativeSync.mode = rvMode; N.setPlayMode(rvMode) }
     const a = rvAudio
     N.updateNowPlaying(t.name || '', t.artist || '涟言点的歌', t.cover || '', !!(a && !a.paused),
       Math.round(((a && a.currentTime) || 0) * 1000), Math.round(((a && isFinite(a.duration) && a.duration) || 0) * 1000))
@@ -2335,14 +2399,20 @@ window.__roostMediaAction = (act) => {
   else if (act === 'next') rvSkip(1)
   else if (act === 'prev') rvSkip(-1)
   else if (act === 'stop') rvStop()
+  else if (act === 'mode') rvCycleMode()
   else if (act.startsWith('seek:') && a) a.currentTime = Number(act.slice(5)) / 1000
 }
-function rvSetQueue(list, idx = 0) { rvMusic.queue = list.slice(); return rvPlayAt(idx) }
+function rvSetQueue(list, idx = 0) { rvMusic.queue = list.slice(); rvMusic.order = null; return rvPlayAt(idx) }
 function rvEnqueue(t) {
   if (!rvMusic.track) return rvSetQueue([t], 0)
-  rvMusic.queue.push(t); rvRenderBar(); rvToast('加进播放队列了')
+  rvMusic.queue.push(t); rvMusic.order = null; rvRenderBar(); rvToast('加进播放队列了')
 }
-function rvSkip(d) { const i = rvMusic.idx + d; if (i >= 0 && i < rvMusic.queue.length) rvPlayAt(i) }
+function rvSkip(d) {
+  const j = rvNextIdx(d, false)
+  if (j === null) return
+  if (j === rvMusic.idx) { if (rvAudio) { rvAudio.currentTime = 0; rvAudio.play().catch(() => {}) } }
+  else rvPlayAt(j)
+}
 async function rvPlayAt(idx) {
   const req = rvMusic.queue[idx]; if (!req) return null
   const seq = ++rvMusic.seq
@@ -2368,7 +2438,7 @@ async function rvPlayAt(idx) {
 function rvStop() {
   rvMusic.seq++
   if (rvAudio) { rvAudio.pause(); rvAudio.removeAttribute('src'); rvAudio.load() }
-  rvMusic.queue = []; rvMusic.idx = -1; rvMusic.track = null; rvMusic.lyrics = []
+  rvMusic.queue = []; rvMusic.idx = -1; rvMusic.track = null; rvMusic.lyrics = []; rvMusic.order = null
   rvRenderBar(); rvCloseFull(); rvNativeSync(); rvCrowLyric('')
 }
 
@@ -2385,8 +2455,8 @@ function rvRenderBar() {
   // 1014 她要：上一首下一首一直在，到头了就变淡
   p.querySelector('.rvp-prev').hidden = false
   p.querySelector('.rvp-next').hidden = false
-  p.querySelector('.rvp-prev').classList.toggle('dim', rvMusic.idx <= 0)
-  p.querySelector('.rvp-next').classList.toggle('dim', rvMusic.idx >= rvMusic.queue.length - 1)
+  p.querySelector('.rvp-prev').classList.toggle('dim', !rvCanSkip(-1))
+  p.querySelector('.rvp-next').classList.toggle('dim', !rvCanSkip(1))
   const playing = rvAudio && !rvAudio.paused
   p.querySelector('.rvp-toggle').innerHTML = playing ? PAUSE_SVG : PLAY_SVG
   const fp = document.querySelector('#rv-full .rvf-play'); if (fp) fp.innerHTML = playing ? PAUSE_SVG : PLAY_SVG
@@ -2490,8 +2560,10 @@ function rvRenderFull() {
   f.querySelector('.rvf-pos').textContent = rvMusic.queue.length > 1 ? `播放队列 ${rvMusic.idx + 1} / ${rvMusic.queue.length}` : '当前播放'
   f.querySelector('.rvf-prev').hidden = false
   f.querySelector('.rvf-next').hidden = false
-  f.querySelector('.rvf-prev').classList.toggle('dim', rvMusic.idx <= 0)
-  f.querySelector('.rvf-next').classList.toggle('dim', rvMusic.idx >= rvMusic.queue.length - 1)
+  f.querySelector('.rvf-prev').classList.toggle('dim', !rvCanSkip(-1))
+  f.querySelector('.rvf-next').classList.toggle('dim', !rvCanSkip(1))
+  const mb = f.querySelector('.rvf-mode')
+  mb.innerHTML = RV_MODE_SVG[rvMode]; mb.title = RV_MODE_NAME[rvMode]; mb.setAttribute('aria-label', '播放模式：' + RV_MODE_NAME[rvMode]); mb.classList.toggle('on', rvMode !== 'seq')
   const box = f.querySelector('.rvf-lyrics')
   box.dataset.active = ''
   box.innerHTML = rvMusic.loading ? '<div class="rvf-empty">找音源中…</div>'
@@ -2508,6 +2580,7 @@ function rvRenderFull() {
   f.querySelector('.rvf-play').onclick = () => { if (rvAudio && rvMusic.track) rvAudio.paused ? rvAudio.play() : rvAudio.pause() }
   f.querySelector('.rvf-prev').onclick = () => rvSkip(-1)
   f.querySelector('.rvf-next').onclick = () => rvSkip(1)
+  f.querySelector('.rvf-mode').onclick = rvCycleMode
   f.querySelector('.rvf-like').onclick = rvToggleLike
   // 点一句跳到那儿；长按一句 = 把这句歌词带回聊天框发给我（1014 她：「如果我遇到喜欢的歌词，可以跟你分享？」）
   let pressTimer = null, pressed = false

@@ -81,6 +81,12 @@ class WebBridge(private val activity: MainActivity) {
         activity.runOnUiThread { activity.mediaHelper.update(title, artist, coverUrl, playing, posMs, durationMs) }
     }
 
+    // 播放模式（1226）：页面切了模式就报进来，通知栏那颗按钮换图标
+    @JavascriptInterface
+    fun setPlayMode(mode: String) {
+        activity.runOnUiThread { activity.mediaHelper.setMode(mode) }
+    }
+
     @JavascriptInterface
     fun clearNowPlaying() {
         activity.runOnUiThread { activity.mediaHelper.clear() }

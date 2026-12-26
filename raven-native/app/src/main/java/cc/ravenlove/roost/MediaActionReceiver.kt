@@ -13,6 +13,7 @@ class MediaActionReceiver : BroadcastReceiver() {
             MediaNotificationHelper.ACTION_STOP -> "stop"
             MediaNotificationHelper.ACTION_NEXT -> "next"
             MediaNotificationHelper.ACTION_PREV -> "prev"
+            MediaNotificationHelper.ACTION_MODE -> "mode"
             else -> return
         }
         MediaNotificationHelper.instance?.dispatch(action)

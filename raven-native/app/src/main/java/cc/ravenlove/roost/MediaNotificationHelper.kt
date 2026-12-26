@@ -33,6 +33,9 @@ class MediaNotificationHelper(private val context: Context) {
         const val ACTION_STOP = "cc.ravenlove.roost.MEDIA_STOP"
         const val ACTION_NEXT = "cc.ravenlove.roost.MEDIA_NEXT"
         const val ACTION_PREV = "cc.ravenlove.roost.MEDIA_PREV"
+        // 播放模式（1226 她要的）：点一下换一种，顺序 → 列表循环 → 单曲循环 → 随机；真正的切换在页面里做
+        const val ACTION_MODE = "cc.ravenlove.roost.MEDIA_MODE"
+        private const val CUSTOM_MODE = "mode"
 
         @Volatile var instance: MediaNotificationHelper? = null
     }
@@ -45,6 +48,11 @@ class MediaNotificationHelper(private val context: Context) {
     private var lastArtist = ""
     private var lastPlaying = false
     private var lastLyric = ""
+    private var lastPosMs = 0L
+    private var lastDurationMs = 0L
+    // 页面报进来的当前模式：seq / loop / one / shuffle
+    var playMode = "seq"
+        private set
     private val prefs = context.getSharedPreferences("roost_crow", Context.MODE_PRIVATE)
     var chipEnabled: Boolean
         get() = false   // 1101 她的原子岛不显示，整个关掉；旧包里勾过的也不再算数
@@ -63,23 +71,14 @@ class MediaNotificationHelper(private val context: Context) {
             override fun onSkipToNext() { onAction?.invoke("next") }
             override fun onSkipToPrevious() { onAction?.invoke("prev") }
             override fun onSeekTo(pos: Long) { onAction?.invoke("seek:$pos") }
+            override fun onCustomAction(action: String?, extras: Bundle?) { if (action == CUSTOM_MODE) onAction?.invoke("mode") }
         })
     }
 
     fun update(title: String, artist: String, coverUrl: String, playing: Boolean, posMs: Long, durationMs: Long) {
         lastTitle = title; lastArtist = artist; lastPlaying = playing
-        val state = if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
-        session.setPlaybackState(
-            PlaybackStateCompat.Builder()
-                .setActions(
-                    PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
-                    PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
-                    PlaybackStateCompat.ACTION_SEEK_TO or
-                    PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
-                )
-                .setState(state, posMs, if (playing) 1f else 0f)
-                .build()
-        )
+        lastPosMs = posMs; lastDurationMs = durationMs
+        pushPlaybackState()
         setMetadata(durationMs)
         showNotification()
         showLyricChip()
@@ -136,6 +135,44 @@ class MediaNotificationHelper(private val context: Context) {
     }
 
     fun dispatch(action: String) { onAction?.invoke(action) }
+
+    fun setMode(mode: String) {
+        val m = if (mode in listOf("seq", "loop", "one", "shuffle")) mode else "seq"
+        if (m == playMode) return
+        playMode = m
+        if (lastTitle.isNotEmpty()) { pushPlaybackState(); showNotification() }
+    }
+
+    private fun modeIcon() = when (playMode) {
+        "loop" -> R.drawable.ic_mode_loop
+        "one" -> R.drawable.ic_mode_one
+        "shuffle" -> R.drawable.ic_mode_shuffle
+        else -> R.drawable.ic_mode_seq
+    }
+
+    private fun modeLabel() = when (playMode) {
+        "loop" -> "列表循环"
+        "one" -> "单曲循环"
+        "shuffle" -> "随机播放"
+        else -> "顺序播放"
+    }
+
+    // 安卓 13 起系统的媒体卡片按 PlaybackState 画按钮，模式按钮得作为 CustomAction 放进去才看得到
+    private fun pushPlaybackState() {
+        val state = if (lastPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(
+                    PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
+                    PlaybackStateCompat.ACTION_SEEK_TO or
+                    PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                )
+                .addCustomAction(PlaybackStateCompat.CustomAction.Builder(CUSTOM_MODE, modeLabel(), modeIcon()).build())
+                .setState(state, lastPosMs, if (lastPlaying) 1f else 0f)
+                .build()
+        )
+    }
 
     fun clear() {
         nm.cancel(NOTIFICATION_ID)
@@ -196,6 +233,7 @@ class MediaNotificationHelper(private val context: Context) {
             .addAction(NotificationCompat.Action(android.R.drawable.ic_media_previous, "上一首", pending(ACTION_PREV)))
             .addAction(playPause)
             .addAction(NotificationCompat.Action(android.R.drawable.ic_media_next, "下一首", pending(ACTION_NEXT)))
+            .addAction(NotificationCompat.Action(modeIcon(), modeLabel(), pending(ACTION_MODE)))
             .addAction(NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel, "停止", pending(ACTION_STOP)))
             .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .setOngoing(lastPlaying)
