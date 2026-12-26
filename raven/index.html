@@ -876,6 +876,8 @@
     z-index: 50; max-height: 260px; overflow-x: hidden; overflow-y: auto;
   }
   #sticker-picker.open { display: grid; }
+  /* 1226 她在 iPhone 上看到贴图叠成一摞：Safari 把 max-height 滚动框里的 auto 行压扁了。行高按内容、从顶上排 */
+  #sticker-picker { grid-auto-rows: max-content; align-content: start; }
   /* 贴图 | 颜文字 两个页签（0930，思路参考 cute-chat-stickers，代码自写） */
   .picker-tabs { grid-column: 1 / -1; display: flex; gap: 6px; position: sticky; top: -10px; background: var(--surface); padding: 2px 0 6px; z-index: 1; }
   .picker-tab { flex: 1; border: 1px solid var(--border); background: none; color: var(--text-dim); border-radius: 99px; padding: 5px 0; font-size: 13px; cursor: pointer; }
@@ -889,7 +891,7 @@
   .kao-add input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 13px; }
   .kao-add button { border: 1px solid var(--border); background: none; color: var(--text-dim); border-radius: 10px; padding: 0 12px; cursor: pointer; font-size: 13px; }
   .sticker-opt { cursor: pointer; border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
-  .sticker-opt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .sticker-opt img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; display: block; }
   .sticker-opt:active { transform: scale(.92); }
   #sticker-picker::-webkit-scrollbar { width: 3px; }
   #sticker-picker::-webkit-scrollbar-track { background: transparent; }
