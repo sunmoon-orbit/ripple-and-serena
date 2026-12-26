@@ -811,6 +811,7 @@
   /* sticker picker */
   #sticker-btn { background: none; border: none; cursor: pointer; padding: 6px; color: var(--text-dim); font-size: 18px; flex-shrink: 0; align-self: flex-end; line-height: 1; }
   #sticker-btn:active { transform: scale(.9); }
+  .sticker-btn-bird { display:block; width:26px; height:26px; background-color: currentColor; -webkit-mask: url(/raven/sticker-btn-bird.png) center/contain no-repeat; mask: url(/raven/sticker-btn-bird.png) center/contain no-repeat; }
   #chat-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #note-btn { background: none; border: none; cursor: pointer; padding: 6px 4px; color: var(--text-dim); flex-shrink: 0; align-self: flex-end; line-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #note-btn.rec { color: var(--accent); transform: scale(1.15); }
@@ -1956,7 +1957,7 @@
       <!-- 1219 她要的：在归巢里直接拍照（壳看到 capture 就开相机），拍完先预览，点 × 就不发 -->
       <input type="file" id="camera-input" style="display:none" accept="image/*" capture="environment">
       <input type="file" id="file-input" style="display:none">
-      <button id="sticker-btn" aria-label="贴图"><!-- 1226 她：苹果上 🐦 是个鸟头「有点惊悚」，交给我想 → 一只小圆乌鸦，翅膀那道弧像在笑（表情＋乌鸦） --><svg viewBox="0 0 24 24" width="22" height="22" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M17.4,10.6 C16.9,7.8 14.6,6 11.8,6 C8,6 5.2,9 5.2,13 C5.2,16.6 8,19.2 11.6,19.2 C15.3,19.2 18,16.8 18,13.2 Z" fill="currentColor"/><path d="M17.2,10.3 L21,11.6 L17.6,13" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M5.8,14.4 L2.6,16.2 L6.2,16.6Z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M8.6,13.6 C9.8,15.6 12.4,16.2 14.4,15" fill="none" stroke="var(--sticker-cut,#fff)" stroke-width="1.6"/><path d="M10,19 V21 M13,19 V21" stroke="currentColor" stroke-width="1.8"/><path d="M11.4,6.2 C11.6,4.9 12.6,4.2 13.6,4.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="14.4" cy="10.2" r="1.2" fill="var(--sticker-cut,#fff)"/></svg></button>
+      <button id="sticker-btn" aria-label="贴图"><!-- 1226 她：苹果上 🐦 是鸟头「有点惊悚」；我画的圆乌鸦她嫌难看，她让 GPT 画了这只简笔小鸟。用遮罩，颜色跟主题走 --><span class="sticker-btn-bird"></span></button>
       <!-- 1018：按住说话的语音条（她：「我们归巢还没有我发语音的功能！」） -->
       <button id="note-btn" type="button" aria-label="按住说话"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <textarea id="chat-input" rows="1" placeholder="给 Ripple…"></textarea>
