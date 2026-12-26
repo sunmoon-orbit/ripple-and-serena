@@ -3594,13 +3594,23 @@ function buildVoiceNote(sec, text, heard, path) {
   let audio = null
   bar.addEventListener('click', e => {
     e.stopPropagation()
+    const src = `/raven/uploads/${encodeURIComponent(name)}?token=${encodeURIComponent(localStorage.getItem('raven-token') || '')}`
+    const start = () => { if (stopActiveTts) stopActiveTts(); audio.play().then(() => { bar.classList.add('playing'); ico.innerHTML = PAUSE_I }).catch(() => { ico.innerHTML = ERR_I }) }
     if (!audio) {
-      audio = new Audio(`/raven/uploads/${encodeURIComponent(name)}?token=${encodeURIComponent(localStorage.getItem('raven-token') || '')}`)
+      audio = new Audio()
       const off = () => { bar.classList.remove('playing'); ico.innerHTML = PLAY_I }
       audio.addEventListener('ended', off); audio.addEventListener('pause', off)
       audio.addEventListener('error', () => { off(); ico.innerHTML = ERR_I })
+      // 1226 她在 iPhone 上：语音条点了是「!」。Safari 放音频要服务器回 206 分段，桥的 uploads 只回 200 整个文件，Safari 就不放。
+      // 先整个拉下来变成本地 blob 再放，安卓照样能用，也不用重启桥
+      if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+        ico.innerHTML = PAUSE_I
+        fetch(src).then(r => { if (!r.ok) throw 0; return r.blob() }).then(b => { audio.src = URL.createObjectURL(b); start() }).catch(() => { ico.innerHTML = ERR_I })
+        return
+      }
+      audio.src = src
     }
-    if (audio.paused) { if (stopActiveTts) stopActiveTts(); audio.play().then(() => { bar.classList.add('playing'); ico.innerHTML = PAUSE_I }).catch(() => { ico.innerHTML = ERR_I }) }
+    if (audio.paused) start()
     else audio.pause()
   })
   // 转出来的字默认收着（1018 她要的），点「转文字」才展开，再点收回
