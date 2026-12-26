@@ -2283,11 +2283,11 @@ const rvMusic = { queue: [], idx: -1, track: null, lyrics: [], loading: false, s
 // 按洗好的顺序往下放，一轮里每首一次、概率一样；放完一轮再洗一遍接着放（像网易云）
 const RV_MODES = ['seq', 'loop', 'one', 'shuffle']
 const RV_MODE_NAME = { seq: '顺序播放', loop: '列表循环', one: '单曲循环', shuffle: '随机播放' }
-const RV_MODE_SVG = {
-  seq: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3,13h2v-2H3v2zM3,17h2v-2H3v2zM3,9h2V7H3v2zM7,13h14v-2H7v2zM7,17h14v-2H7v2zM7,7v2h14V7H7z"/></svg>',
-  loop: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4z"/></svg>',
-  one: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4zM13,15V9h-1l-2,1v1h1.5v4H13z"/></svg>',
-  shuffle: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.41zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5V4h-5.5zM14.83,13.41l-1.41,1.41 3.13,3.13L14.5,20H20v-5.5l-2.04,2.04 -3.13,-3.13z"/></svg>',
+const RV_MODE_SVG = {   // 1226 第二版：圆头细线，第一版实心的她说「有点硬，工业风」
+  seq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8,6h13"/><path d="M8,12h13"/><path d="M8,18h13"/><path d="M3,6h0.01"/><path d="M3,12h0.01"/><path d="M3,18h0.01"/></svg>',
+  loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17,2l4,4l-4,4"/><path d="M3,11v-1a4,4 0 0 1 4,-4h14"/><path d="M7,22l-4,-4l4,-4"/><path d="M21,13v1a4,4 0 0 1 -4,4H3"/></svg>',
+  one: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17,2l4,4l-4,4"/><path d="M3,11v-1a4,4 0 0 1 4,-4h14"/><path d="M7,22l-4,-4l4,-4"/><path d="M21,13v1a4,4 0 0 1 -4,4H3"/><path d="M11,10.5l1.5,-1v5"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16,3h5v5"/><path d="M4,20L21,3"/><path d="M21,16v5h-5"/><path d="M15,15l6,6"/><path d="M4,4l5,5"/></svg>',
 }
 let rvMode = (() => { try { const m = localStorage.getItem('raven-music-mode'); return RV_MODES.includes(m) ? m : 'seq' } catch { return 'seq' } })()
 function rvShuffleOrder(first) {
@@ -5335,8 +5335,9 @@ document.getElementById('call-shrink').addEventListener('click', callShrink)
 })()
 // 通话中点「回首页」：不跳页（会断线），盖一层首页、电话缩成小圆球
 document.getElementById('home-btn').addEventListener('click', e => {
-  if (!callActive) return
-  e.preventDefault(); callShrink(); openHomeLayer()
+  if (callActive) { e.preventDefault(); callShrink(); openHomeLayer(); return }
+  // 1226 她：放着歌从聊天页回首页就没声了（跳页把放歌的这一页整个关了）。在放歌就也盖一层首页，歌接着放
+  if (typeof rvAudio !== 'undefined' && rvAudio && rvMusic.track && !rvAudio.paused) { e.preventDefault(); openHomeLayer() }
 })
 // 首页那层里点「聊天」：收起这层，回到聊天（不在框里再开一个聊天页）
 window.addEventListener('message', e => {
