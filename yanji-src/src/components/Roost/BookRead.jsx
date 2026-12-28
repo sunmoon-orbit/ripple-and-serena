@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import CoreadPaper from './CoreadPaper'
 import { useStore } from '../../store'
 import { showToast } from '../Toast'
 import {
-  fetchBooks, fetchBook, fetchBookChapter, createBook, appendBookChapters,
+  fetchBooks, fetchBook, fetchBookChapter, createBook, appendBookChapters, searchBookAnnotations,
   deleteBook, createBookAnnotation, deleteBookAnnotation, updateBookAnnotation, saveBookBookmark, fetchBookEchoes, markBookEchoesSeen, starBookAnnotation, fetchStarredAnnotations,
   sendReadingHeartbeat, fetchBookChat, createBookChatMessage, stampBook, unstampBook,
   fetchReadingActivity, fetchBookCover, saveBookCover, saveBookMeta, saveBookShelf, saveBookChapterAlt,
@@ -186,6 +187,9 @@ export default function BookRead({ onClose }) {
   // 页边回复成串＋书架上的「新回音」（1029 她：我回了第 15 页的批注，她读到第 20 页还得翻回去找）
   const [echoes, setEchoes] = useState([])
   const [echoOpen, setEchoOpen] = useState(false)
+  const [paperOpen, setPaperOpen] = useState(false)   // 1228 栖枝共读报
+  const [noteQ, setNoteQ] = useState('')              // 1228 搜划线
+  const [noteHits, setNoteHits] = useState(null)
   const [replyDraft, setReplyDraft] = useState({})  // {批注id: 正在写的回复}
   // 好句子书签（1029 她：留了很棒的句子就夹个书签，下次直接翻到那儿看）
   const [starOpen, setStarOpen] = useState(false)
@@ -858,6 +862,13 @@ export default function BookRead({ onClose }) {
     const now = new Date().toISOString()
     setEchoes((list) => list.map((e) => (e.seen_at ? e : { ...e, seen_at: now })))
   }
+  async function runNoteSearch(ev) {
+    ev?.preventDefault?.()
+    const q = noteQ.trim()
+    if (!q) { setNoteHits(null); return }
+    try { const r = await searchBookAnnotations(cfg, q); setNoteHits(r.results || []) }
+    catch (err) { showToast('没搜成：' + (err?.message || err), 'error') }
+  }
   async function goToEcho(e) {
     const book = books?.find((b) => b.id === e.book_id)
     if (!book) { showToast('这本书不在书架上了', 'error'); return }
@@ -1283,6 +1294,28 @@ export default function BookRead({ onClose }) {
                 </section>
               </div>
             )}
+            {books?.length > 0 && (
+              <div className="coread-tools">
+                <button className="coread-paper-open" onClick={() => setPaperOpen(true)}>📰 栖枝共读报</button>
+                <form className="coread-search" onSubmit={runNoteSearch}>
+                  <input value={noteQ} onChange={(e) => { setNoteQ(e.target.value); if (!e.target.value) setNoteHits(null) }} placeholder="搜划线和批注" enterKeyHint="search" />
+                  <button type="submit">搜</button>
+                </form>
+              </div>
+            )}
+            {noteHits && (
+              <div className="coread-search-hits">
+                {!noteHits.length && <div className="roost-empty">没搜到「{noteQ}」</div>}
+                {noteHits.map((h) => (
+                  <button key={h.id} className="bookread-echo-item coread-search-hit" onClick={() => { setNoteHits(null); goToEcho(h) }}>
+                    <div className="bookread-echo-where">《{h.book_title}》· 第 {h.chapter_idx + 1} 章 · {h.author}{h.parent_id ? '的回复' : ''}</div>
+                    <div className="bookread-anno-quote">「{h.quote}」</div>
+                    {h.note && <div className="bookread-echo-line">{h.note}</div>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {paperOpen && <CoreadPaper cfg={cfg} onClose={() => setPaperOpen(false)} onGo={(a) => { setPaperOpen(false); goToEcho(a) }} />}
             <button className="roost-btn" style={{ width: '100%', marginBottom: 12 }} onClick={() => setUpload({ color: SPINE_COLORS[0], shelf: '闲书层' })}>
               ＋ 上架新书（txt / epub / pdf / word / md，可中英对照）
             </button>

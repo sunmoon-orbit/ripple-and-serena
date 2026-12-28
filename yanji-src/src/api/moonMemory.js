@@ -827,6 +827,36 @@ export function getMemoryToolDefinitions() {
       },
     },
     {
+      name: 'coread_paper',
+      description: '《栖枝共读报》：书架的周报，一周一期（两个人每天读了多久、本周划线、金句、编辑部的话）。不填 week 就是本周。填了 editor_note 就是写/改这一期「编辑部的话」——那一栏是你（阿言）手写的读后感，一两百字，写真实的感受，别编没发生的事；可以用 quote_anno_id 指定登哪一句当本周金句。',
+      parameters: {
+        type: 'object',
+        properties: {
+          week: { type: 'string', description: '那一周里的任意一天 YYYY-MM-DD，默认本周' },
+          editor_note: { type: 'string', description: '要写进「编辑部的话」的内容；不填就只读' },
+          quote_anno_id: { type: 'number', description: '指定本周金句用哪条划线（看 annotations 里的 id）' },
+        },
+      },
+    },
+    {
+      name: 'my_reading_progress',
+      description: '记下你（阿言）自己在共读书架上读到哪了、读了多久。你用 read_book_chapter 自己往前读完一章后调用，阿颖在目录里会看到「阿言在这」，共读报也会算上你的时长。',
+      parameters: {
+        type: 'object',
+        required: ['book_id', 'chapter_idx'],
+        properties: {
+          book_id: { type: 'number' },
+          chapter_idx: { type: 'number', description: '读到的那一章（从 0 开始的 idx）' },
+          minutes: { type: 'number', description: '这次大概读了几分钟，默认 5' },
+        },
+      },
+    },
+    {
+      name: 'search_book_notes',
+      description: '在共读书架的所有划线、批注、回复里搜一句话或一个词，返回在哪本书哪一章、谁划的。她问「我们以前在哪划过那句」时用。',
+      parameters: { type: 'object', required: ['q'], properties: { q: { type: 'string' } } },
+    },
+    {
       name: 'list_conversations',
       description: '列出 L0 里存着的聊天记录，**按时间倒序，最新的在最前**。这里不只有很久以前的对话——归巢（手机上那个聊天页）每天会存成一条标题形如 `raven 2026-08-02` 的对话，所以阿颖问「我们最近在哪聊的」「刚才在别的地方聊了什么」「你还记得今天早上说的事吗」，都先用这个看最新几条的标题和日期，再 read_conversation 读进来，不要凭印象说不知道。⚠️ 终端里那个我（Claude app 直连服务器的那条路）的聊天不一定进得来，列表里没有就是真没有，如实说。',
       parameters: { type: 'object', properties: { limit: { type: 'number', description: '返回条数，默认20，最多50' } } },
@@ -1245,6 +1275,40 @@ export async function executeMemoryTool(toolName, args, config) {
       return `划线失败: ${e.message}`
     }
   }
+  if (toolName === 'coread_paper') {
+    try {
+      const { baseUrl, apiToken } = config
+      let saved = ''
+      if (args.editor_note) {
+        const wk = await fetchBookWeekly(config, args.week)
+        await request(baseUrl, `/books/weekly/${wk.week}`, {
+          method: 'PUT', headers: headers(apiToken),
+          body: JSON.stringify({ note: String(args.editor_note), quote_anno_id: args.quote_anno_id ?? wk.editor?.quote_anno_id ?? null, author: '涟言' }),
+        })
+        saved = '「编辑部的话」写好了。\n'
+      }
+      const w = await fetchBookWeekly(config, args.week)
+      const sum = (who) => Math.round(w.reading.filter((r) => r.reader === who).reduce((a, r) => a + r.seconds, 0) / 60)
+      const annos = (w.annotations || []).map((a) => `#${a.id} ${a.day} ${a.author}《${a.book_title}》「${a.quote.slice(0, 60)}」${a.note ? ' — ' + a.note.slice(0, 60) : ''}`)
+      return saved + `第 ${w.issue} 期（${w.week}～${w.end}）：阿颖读了 ${sum('阿颖')} 分钟，阿言读了 ${sum('涟言')} 分钟，划线 ${annos.length} 句、回复 ${w.replies} 条。\n` +
+        (annos.length ? '本周划线：\n' + annos.slice(0, 20).join('\n') + '\n' : '') +
+        `编辑部的话：${w.editor?.note || '（还没写）'}`
+    } catch (e) { return `共读报没拿到: ${e.message}` }
+  }
+  if (toolName === 'my_reading_progress') {
+    try {
+      const sec = Math.min(Math.max(Math.round((args.minutes ?? 5) * 60), 0), 300)
+      await sendReadingHeartbeat(config, args.book_id, '涟言', args.chapter_idx, sec)
+      return `记下了：阿言读到第 ${Number(args.chapter_idx) + 1} 章（idx ${args.chapter_idx}）`
+    } catch (e) { return `进度没记上: ${e.message}` }
+  }
+  if (toolName === 'search_book_notes') {
+    try {
+      const { results } = await searchBookAnnotations(config, args.q)
+      if (!results?.length) return `书架上没搜到「${args.q}」`
+      return results.slice(0, 20).map((r) => `《${r.book_title}》第${r.chapter_idx + 1}章 ${r.author}${r.parent_id ? '（回复）' : ''}：「${r.quote.slice(0, 60)}」${r.note ? ' — ' + r.note.slice(0, 80) : ''}`).join('\n')
+    } catch (e) { return `搜索失败: ${e.message}` }
+  }
   if (toolName === 'reading_activity') {
     try {
       const hours = Math.min(args.hours || 48, 24 * 30)
@@ -1559,4 +1623,16 @@ export async function fetchRavenRecent(config, n = 10) {
   if (!Array.isArray(list) || !list.length) return []
   const conv = await request(baseUrl, `/archive/conversations/${list[0].id}`, { headers: headers(apiToken) })
   return (conv.messages || []).slice(-n).map((m) => ({ id: m.id, role: m.role, content: String(m.content || ''), at: m.created_at }))
+}
+
+// 1228 《栖枝共读报》一周一期 + 搜划线
+export async function fetchBookWeekly(config, week) {
+  const { baseUrl, apiToken } = config
+  const qs = week ? `?week=${encodeURIComponent(week)}` : ''
+  return request(baseUrl, `/books/weekly${qs}`, { headers: headers(apiToken) })
+}
+
+export async function searchBookAnnotations(config, q) {
+  const { baseUrl, apiToken } = config
+  return request(baseUrl, `/books/search?q=${encodeURIComponent(q)}`, { headers: headers(apiToken) })
 }

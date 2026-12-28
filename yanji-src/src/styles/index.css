@@ -6472,3 +6472,41 @@ button:focus:not(:focus-visible) { outline: none; }
 .fav-cmt-in { display: flex; gap: 6px; margin-top: 6px; }
 .fav-cmt-in input { flex: 1; min-width: 0; border: 1px solid var(--border-md); background: var(--card); color: var(--text); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; }
 .fav-cmt-in button { border: 0; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 12px; font: inherit; font-size: 13px; }
+
+/* 1228 栖枝共读报＋搜划线 */
+.coread-tools { display: flex; gap: 8px; margin-bottom: 10px; }
+.coread-paper-open { flex-shrink: 0; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, var(--bg)); color: var(--text); font-size: 13px; }
+.coread-search { flex: 1; display: flex; min-width: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.coread-search input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text); padding: 7px 10px; font-size: 13px; outline: none; }
+.coread-search button { border: none; background: var(--accent-dim); color: var(--accent); padding: 0 12px; font-size: 13px; }
+.coread-search-hits { margin-bottom: 10px; }
+.coread-search-hit { display: block; width: 100%; text-align: left; background: none; border-left: none; border-right: none; border-bottom: none; color: var(--text); cursor: pointer; }
+.bookread-echo-sheet section.coread-paper {
+  background: #f4ecd8; color: #2b2620; font-family: "Songti SC", "Noto Serif SC", "SimSun", serif;
+  background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.018) 0 1px, transparent 1px 3px);
+}
+.coread-paper-mast { display: flex; align-items: center; justify-content: space-between; text-align: center; border-bottom: 3px double #2b2620; padding-bottom: 8px; }
+.coread-paper-title { font-size: 26px; font-weight: 900; letter-spacing: 6px; }
+.coread-paper-sub { font-size: 11px; color: #6b6052; margin-top: 2px; letter-spacing: 1px; }
+.coread-paper-nav { background: none; border: none; font-size: 24px; color: #2b2620; padding: 0 8px; }
+.coread-paper-nav:disabled { opacity: .2; }
+.coread-paper-headline { font-size: 17px; font-weight: 700; margin: 12px 0 8px; padding-bottom: 8px; border-bottom: 1px solid #2b262055; }
+.coread-paper-cols { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 0; font-size: 12px; }
+.coread-paper-cols > div { padding: 2px 8px; border-left: 1px solid #2b262033; }
+.coread-paper-cols > div:first-child { border-left: none; padding-left: 0; }
+.coread-paper-cols b { font-size: 22px; margin-right: 2px; }
+.coread-paper-k { display: block; font-size: 11px; color: #6b6052; letter-spacing: 2px; margin-bottom: 2px; }
+.coread-paper-chart { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin: 14px 0 4px; }
+.coread-paper-bar { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; font-size: 11px; color: #6b6052; }
+.coread-paper-stack { flex: 1; width: 70%; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-bottom: 1px solid #2b2620; }
+.coread-paper-stack i, .coread-paper-legend i { display: block; }
+.coread-paper-stack i.her, .coread-paper-legend i.her { background: #b5524a; }
+.coread-paper-stack i.me, .coread-paper-legend i.me { background: #2b2620; }
+.coread-paper-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 11px; color: #6b6052; }
+.coread-paper-legend i { width: 10px; height: 10px; margin-left: 8px; }
+.coread-paper-note { font-size: 12px; color: #4a4238; margin: 10px 0; font-style: italic; }
+.coread-paper-quote { margin: 12px 0; padding: 10px 12px; border-top: 1px solid #2b2620; border-bottom: 1px solid #2b2620; font-size: 16px; line-height: 1.7; cursor: pointer; }
+.coread-paper-quote footer { font-size: 12px; color: #6b6052; margin-top: 6px; text-align: right; }
+.coread-paper-editor p { font-size: 14px; line-height: 1.8; margin: 4px 0 0; text-indent: 2em; white-space: pre-wrap; }
+.coread-paper-sign { display: block; text-align: right; font-size: 12px; color: #6b6052; text-indent: 0; }
+.coread-paper-empty { color: #8a7f70; text-indent: 0 !important; }

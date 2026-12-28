@@ -14,7 +14,7 @@ const GROUPS = [
   {
     id: 'books',
     label: '书架与共读',
-    names: new Set(['list_books', 'read_book_chapter', 'get_book_annotations', 'annotate_book', 'reading_activity']),
+    names: new Set(['list_books', 'read_book_chapter', 'get_book_annotations', 'annotate_book', 'reading_activity', 'coread_paper', 'my_reading_progress', 'search_book_notes']),
   },
   {
     id: 'letters',
