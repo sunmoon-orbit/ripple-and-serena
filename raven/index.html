@@ -3446,6 +3446,12 @@ function stickerFallback(img) {
 function attachStickerFallback(root) {
   root.querySelectorAll('img[src*="/raven/stickers/"]').forEach(img => {
     img.addEventListener('error', () => stickerFallback(img))
+    // 1228 她：「你发的图片好小哦，我甚至无法展开」——贴图也能点开看大图
+    img.style.cursor = 'zoom-in'
+    img.addEventListener('click', event => {
+      event.stopPropagation()
+      openImageViewer(img.src, img.alt)
+    })
   })
   root.querySelectorAll('img[src*="/raven/uploads/"]').forEach(img => {
     img.addEventListener('click', event => {
