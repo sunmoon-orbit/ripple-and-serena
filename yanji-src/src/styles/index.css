@@ -4122,6 +4122,11 @@ textarea.form-input { display: block; margin: 8px 16px 12px; }
 .bookread-toc-item.active { color: var(--accent); font-weight: 600; background: var(--accent-dim); }
 .bookread-toc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bookread-toc-chars { font-size: 11px; color: var(--text-faint); flex-shrink: 0; }
+.bookread-toc-crow { font-size: 11px; color: var(--accent); flex-shrink: 0; margin-left: auto; }
+.bookread-crow-pos {
+  margin: 4px 12px 0; padding: 5px 10px; border-radius: 8px;
+  font-size: 12px; color: var(--text-dim, var(--text-faint)); background: var(--accent-dim);
+}
 
 /* 正文：pre-wrap 保段落，渲染文本必须与原文逐字一致（划线偏移靠数字符） */
 .bookread-text {

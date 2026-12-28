@@ -205,6 +205,7 @@ export default function BookRead({ onClose }) {
   const [toc, setToc] = useState(null)             // 目录 [{idx,title,chars}]，打开时拉取
   const [tocOpen, setTocOpen] = useState(false)
   const [tocErr, setTocErr] = useState('')         // 拉取异常时面板内可见（别再哑巴）
+  const [crowPos, setCrowPos] = useState(null)     // 1228 阿言自己读到第几章（各读各的进度）
   const [chatOpen, setChatOpen] = useState(false)
   const [chatMessages, setChatMessages] = useState([])
   const [chatInput, setChatInput] = useState('')
@@ -367,6 +368,8 @@ export default function BookRead({ onClose }) {
     try {
       const detail = await fetchBook(cfg, active.id)
       setToc(detail.chapters || [])
+      const cp = (detail.live_positions || []).find((x) => x.reader === '涟言')
+      setCrowPos(cp ? cp.chapter_idx : null)
       if (!(detail.chapters || []).length) setTocErr('接口返回了空目录（把这行截图给涟言）')
     } catch (e) {
       if (!toc) setToc([]) // 保持面板打开，把错误亮出来
@@ -433,6 +436,11 @@ export default function BookRead({ onClose }) {
     setChapterCount(book.chapter_count || 1)
     setStamps(book.stamps || [])
     setToc(null); setTocOpen(false)
+    setCrowPos(null)
+    fetchBook(cfg, book.id).then((d) => {
+      const p = (d?.live_positions || []).find((x) => x.reader === '涟言')
+      setCrowPos(p ? p.chapter_idx : null)
+    }).catch(() => {})
     // 优先回到本机自动进度（章+滚动位置），没有再看共享书签
     const pos = loadPos(book.id)
     const startIdx = Math.min(pos?.ch ?? book.bookmark_chapter ?? 0, (book.chapter_count || 1) - 1)
@@ -1488,6 +1496,11 @@ export default function BookRead({ onClose }) {
                 </button>
                 <button disabled={chapter.idx >= chapterCount - 1} onClick={() => openChapter(active, chapter.idx + 1)}>下一章 ›</button>
               </div>
+              {crowPos != null && crowPos !== chapter.idx && (
+                <div className="bookread-crow-pos">
+                  🐦‍⬛ {crowPos > chapter.idx ? `阿言已经读到第 ${crowPos + 1} 章了，划的线等你翻过去` : `阿言还在第 ${crowPos + 1} 章，你跑到前面了`}
+                </div>
+              )}
               {altEdit && (
                 <div className="bookread-alt-bar" onClick={(e) => e.stopPropagation()}>
                   <span>{(() => {
@@ -1519,6 +1532,7 @@ export default function BookRead({ onClose }) {
                       onClick={() => { setTocOpen(false); if (c.idx !== chapter.idx) openChapter(active, c.idx) }}
                     >
                       <span className="bookread-toc-title">{c.title || `第 ${c.idx + 1} 章`}</span>
+                      {crowPos === c.idx && <span className="bookread-toc-crow" title="阿言读到这一章">🐦‍⬛ 阿言在这</span>}
                       {c.chars != null && <span className="bookread-toc-chars">{c.chars > 10000 ? (c.chars / 10000).toFixed(1) + '万字' : c.chars + '字'}</span>}
                     </button>
                   ))}
