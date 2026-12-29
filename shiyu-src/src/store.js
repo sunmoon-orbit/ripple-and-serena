@@ -23,7 +23,7 @@ export const useStore = create(
       setConn: (p) => set(p),
 
       // ── 主题 ──
-      theme: 'light',
+      theme: APP.storeKey === 'shiyu-store' ? 'paper' : 'light',
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
 

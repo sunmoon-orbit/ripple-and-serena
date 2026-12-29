@@ -6,6 +6,7 @@ import { IS_ZHAOHUA } from '../config'
 import { Plug, KeyRound, Palette, Activity, RefreshCw, CheckCircle2, AlertTriangle, XCircle, Upload } from 'lucide-react'
 
 const THEMES = [
+  ...(!IS_ZHAOHUA ? [{ id: 'paper', label: 'Paper · 纸笺', dot: '#42758A' }] : []),
   { id: 'light',    label: 'Light',    dot: '#5A7A98' },
   { id: 'blossom',  label: 'Blossom',  dot: '#C07888' },
   { id: 'midnight', label: 'Midnight', dot: '#6494D4' },

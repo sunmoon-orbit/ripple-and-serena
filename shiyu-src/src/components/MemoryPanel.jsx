@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
 import Cover from './Cover'
+import PlumeHome from './PlumeHome'
 import { APP, IS_ZHAOHUA } from '../config'
 import { showToast } from './Toast'
 import { ChevronLeft, Plus, RefreshCw, Search, Clock, Pencil, Trash2, Share2, Sparkles, ArrowUpDown } from 'lucide-react'
@@ -52,7 +53,7 @@ function useClock() {
   return t
 }
 
-function Heatmap({ data, selectedDate, onSelectDate, offset = 0 }) {
+export function Heatmap({ data, selectedDate, onSelectDate, offset = 0 }) {
   const days = []
   for (let i = 83 + offset; i >= offset; i--) {
     const d = new Date(); d.setDate(d.getDate() - i)
@@ -78,7 +79,7 @@ function Heatmap({ data, selectedDate, onSelectDate, offset = 0 }) {
   )
 }
 
-function EmotionHeatmap({ data, selectedDate, onSelectDate, offset = 0 }) {
+export function EmotionHeatmap({ data, selectedDate, onSelectDate, offset = 0 }) {
   const days = []
   for (let i = 83 + offset; i >= offset; i--) {
     const d = new Date(); d.setDate(d.getDate() - i)
@@ -132,7 +133,7 @@ const MEM_TYPES = [
   { v: 'book',    l: '书单' },
 ]
 
-function Editor({ initial, onClose, onSaved }) {
+export function Editor({ initial, onClose, onSaved }) {
   const isEdit = !!initial?.id
   const [content, setContent] = useState(initial?.content || '')
   const [tags, setTags] = useState(initial?.tags || '')
@@ -338,7 +339,7 @@ function Card({ m, onEdit, onTrash, onChanged }) {
   )
 }
 
-export default function MemoryPanel() {
+export default function MemoryPanel({ request, onViewChange, refreshKey = 0 }) {
   const clock = useClock()
   const [mems, setMems] = useState([])
   const [heat, setHeat] = useState({})
@@ -360,15 +361,26 @@ export default function MemoryPanel() {
   const [heatType, setHeatType] = useState('count') // count | emotion
   const [heatPage, setHeatPage] = useState(0) // 0=最近12周, 1=再往前12周...
   // 封面 / 列表（1110）：进门先是封面，点格子、点热力图某一天、点「翻全部记忆」才到列表
-  const [view, setView] = useState('cover')
+  const [view, setView] = useState(request?.view || 'cover')
   const [preset, setPreset] = useState('') // 从封面哪一格进来的，列表顶上写一句
+  const searchInput = useRef(null)
+  const [focusSearch, setFocusSearch] = useState(false)
   const setPanel = useStore((s) => s.setPanel)
-  const openList = ({ label, layer: l, type: t }) => {
+  const openList = ({ label, layer: l, type: t, focus = false }) => {
     setPreset(label); setLayer(l); setMemType(t); setScope(''); setResolvedOnly(false); setSelectedDate(null); setQ('')
     setTabIdx(t === 'tech' ? 2 : 0); setView('list'); window.scrollTo(0, 0)
+    setFocusSearch(focus)
   }
   const backToCover = () => { setView('cover'); setPreset(''); setSelectedDate(null); window.scrollTo(0, 0) }
   const pickDate = (d) => { setSelectedDate(d); if (d) { setPreset(''); setLayer(''); setMemType(''); setTabIdx(0); setView('list') } }
+  useEffect(() => {
+    if (!request || IS_ZHAOHUA) return
+    setView(request.view); setPreset(''); setSelectedDate(request.date || null)
+    setQ(''); setScope(''); setMemType(''); setLayer(''); setTabIdx(0); setResolvedOnly(false)
+    setSortBy('date'); setSortDir('desc'); setFocusSearch(!!request.focus)
+  }, [request])
+  useEffect(() => { onViewChange?.(view) }, [view, onViewChange])
+  useEffect(() => { if (view === 'list' && focusSearch) { searchInput.current?.focus(); setFocusSearch(false) } }, [view, focusSearch])
 
   // 在一起多少天
   useEffect(() => {
@@ -383,6 +395,7 @@ export default function MemoryPanel() {
   }, [])
 
   const load = useCallback(async () => {
+    if (!IS_ZHAOHUA && view !== 'list') return
     setLoading(true); setError('')
     try {
       const params = { q, limit: 200 }
@@ -392,12 +405,12 @@ export default function MemoryPanel() {
       if (selectedDate) params.date = selectedDate
       if (resolvedOnly) params.resolved = '1'
       const heatOffset = heatPage * 84
-      const [m, h, eh] = await Promise.all([api.list(params), api.heatmap({ offset: heatOffset }), api.emotionHeatmap({ offset: heatOffset })])
+      const [m, h, eh] = await Promise.all([api.list(params), IS_ZHAOHUA ? api.heatmap({ offset: heatOffset }) : Promise.resolve({}), IS_ZHAOHUA ? api.emotionHeatmap({ offset: heatOffset }) : Promise.resolve({})])
       setMems(m); setHeat(h); setEmotionHeat(eh)
     } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }, [q, scope, memType, layer, selectedDate, heatPage, resolvedOnly])
+  }, [q, scope, memType, layer, selectedDate, heatPage, resolvedOnly, view])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const sortedMems = [...mems].sort((a, b) => {
     let diff = 0
@@ -458,9 +471,9 @@ export default function MemoryPanel() {
   )
 
   return (
-    <div className="panel">
+    <div className={'panel' + (!IS_ZHAOHUA && view === 'cover' ? ' plume-cover-panel' : '')}>
       {/* 顶栏 */}
-      <div className="topbar">
+      {(IS_ZHAOHUA || view !== 'cover') && <div className="topbar">
         <div>
           <h1 className="plume-title">{IS_ZHAOHUA ? APP.name : 'Plume'}</h1>
           {days != null && (
@@ -476,10 +489,10 @@ export default function MemoryPanel() {
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
           </button>
         </div>
-      </div>
+      </div>}
 
       {view === 'cover' ? (
-        <Cover colors={LAYER_COLORS} onOpen={openList} onPanel={setPanel}>{heatBlock}</Cover>
+        IS_ZHAOHUA ? <Cover colors={LAYER_COLORS} onOpen={openList} onPanel={setPanel}>{heatBlock}</Cover> : <PlumeHome onOpen={openList} onPanel={setPanel} refreshKey={refreshKey} />
       ) : (<>
       <div className="list-back">
         <button className="list-back-btn" onClick={backToCover}><ChevronLeft size={15} />封面</button>
@@ -490,7 +503,7 @@ export default function MemoryPanel() {
       <div className="search-wrap">
         <div className="search-box">
           <Search size={14} />
-          <input value={q} placeholder="搜索记忆…" onChange={(e) => setQ(e.target.value)}
+          <input ref={searchInput} value={q} placeholder="搜索记忆…" onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load()} />
           <button className="icon-btn" style={{ width: 26, height: 26, flexShrink: 0 }}
             onClick={semanticSearch} disabled={semanticLoading} title="语义搜索">
@@ -542,9 +555,9 @@ export default function MemoryPanel() {
       </>)}
 
       {/* 悬浮新建按钮 */}
-      <button className="fab" onClick={() => setEditor({ _new: true })}>
+      {IS_ZHAOHUA && <button className="fab" onClick={() => setEditor({ _new: true })}>
         <Plus size={22} />
-      </button>
+      </button>}
 
       {editor && (
         <Editor

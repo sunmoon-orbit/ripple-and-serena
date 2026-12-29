@@ -6,11 +6,13 @@ import { IS_ZHAOHUA } from '../config'
 
 const TYPE_LABELS = { memory: '记忆', tech: '技术', dream: '梦境', deep: '深层', handoff: '交接信', diary: '日记', window: '窗口', anchor: '锚点', treasure: '宝藏', boot: '开窗', craft: '手作', book: '书单' }
 
-export default function StatsPanel() {
+export default function StatsPanel({ children }) {
   const [anniv, setAnniv] = useState([])
   const [mems, setMems] = useState([])
   const [error, setError] = useState('')
+  const [cover, setCover] = useState(null) // 两个大数走 cover：list 接口最多给 500 条，数它会一直停在 500
 
+  useEffect(() => { if (!IS_ZHAOHUA) api.cover().then(setCover).catch(() => {}) }, [])
   useEffect(() => {
     (async () => {
       try {
@@ -31,11 +33,13 @@ export default function StatsPanel() {
     if (m.layer) layerDist[m.layer] = (layerDist[m.layer] || 0) + 1
     if (m.type) typeDist[m.type] = (typeDist[m.type] || 0) + 1
   })
+  const partial = cover?.mem?.n > mems.length ? ` · 最近 ${mems.length} 条` : ''
   const maxOf = (o) => Math.max(1, ...Object.values(o))
 
   return (
     <div className="panel">
       <div className="topbar"><h1>纪念 · 统计</h1></div>
+      {children}
 
       {anniv.map((a) => (
         <div className="anniv" key={a.id}>
@@ -48,11 +52,11 @@ export default function StatsPanel() {
       {error && <div className="error-box">{error}</div>}
 
       <div className="stats-grid">
-        <div className="stat-card"><div className="stat-num">{mems.length}</div><div className="stat-label">活跃记忆</div></div>
-        <div className="stat-card"><div className="stat-num">{layerDist.core || 0}</div><div className="stat-label">核心记忆</div></div>
+        <div className="stat-card"><div className="stat-num">{cover?.mem?.n ?? mems.length}</div><div className="stat-label">活跃记忆</div></div>
+        <div className="stat-card"><div className="stat-num">{cover?.core?.n ?? layerDist.core ?? 0}</div><div className="stat-label">核心记忆</div></div>
       </div>
 
-      <div className="section-title">按范围</div>
+      <div className="section-title">按范围{partial}</div>
       <div className="stat-card">
         {Object.entries(scopeDist).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
           <div className="bar-row" key={k}>
@@ -64,7 +68,7 @@ export default function StatsPanel() {
         {Object.keys(scopeDist).length === 0 && <div className="empty" style={{ padding: 12 }}>暂无数据</div>}
       </div>
 
-      <div className="section-title">按类型</div>
+      <div className="section-title">按类型{partial}</div>
       <div className="stat-card">
         {Object.entries(typeDist).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
           <div className="bar-row" key={k}>
@@ -75,7 +79,7 @@ export default function StatsPanel() {
         ))}
       </div>
 
-      <div className="section-title">按层级</div>
+      <div className="section-title">按层级{partial}</div>
       <div className="stat-card">
         {Object.entries(layerDist).map(([k, v]) => (
           <div className="bar-row" key={k}>

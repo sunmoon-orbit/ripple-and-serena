@@ -10,6 +10,7 @@ import SettingsPanel from './components/SettingsPanel'
 import EventsPanel from './components/EventsPanel'
 import { NotebookPen, Trash2, Sparkles, ScrollText, Settings as SettingsIcon } from 'lucide-react'
 import { IS_ZHAOHUA } from './config'
+import PlumeShell from './components/PlumeShell'
 
 const NAV = [
   { id: 'memory', label: 'Rings', Icon: NotebookPen },
@@ -32,7 +33,7 @@ export default function App() {
   const onSplashDone = useCallback(() => setSplashGone(true), [])
 
   useEffect(() => {
-    const bg = { light: '#ECEEF4', blossom: '#F9F0F3', midnight: '#151B29', dawn: '#F7F2EA' }
+    const bg = { light: '#ECEEF4', blossom: '#F9F0F3', midnight: '#151B29', dawn: '#F7F2EA', paper: '#FDF8F0' }
     const color = bg[theme] || bg.light
     document.documentElement.setAttribute('data-theme', theme)
     document.documentElement.style.background = color
@@ -49,6 +50,8 @@ export default function App() {
       {!splashGone && <Splash onLeave={onSplashLeave} onDone={onSplashDone} />}
     </>
   )
+
+  if (!IS_ZHAOHUA) return <PlumeShell />
 
   return (
     <div className="app">
