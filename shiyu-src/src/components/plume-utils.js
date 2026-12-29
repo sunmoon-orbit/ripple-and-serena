@@ -49,13 +49,23 @@ export function relativeTime(value, now = new Date()) {
   if (diff < 60) return '刚刚'
   if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
   if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`
-  if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} 天前`
+  // 上面按北京日期分组，这里也按日期算天数，不然「12 月 27 日」底下会写「1 天前」
+  const days = Math.round((Date.parse(beijingDay(now) + 'T00:00:00Z') - Date.parse(beijingDay(value) + 'T00:00:00Z')) / DAY)
+  if (days < 7) return `${days} 天前`
   return beijingDay(value)
 }
+// 标题只从原文里取：开头的【标题】、「短语：」（仅自动同步的那批）或够短的第一行；取不到就只放正文，不编。
+// 自动同步的记忆开头是文件名，如【user-serena-food-prefs-1004】，那是给机器看的，显示时去掉，库里不动。
 export function memoryText(content = '') {
-  const lines = String(content).trim().split('\n'), first = lines[0].replace(/^\s{0,3}#{1,6}\s*/, '').replace(/\*\*|__|`/g, '').trim()
+  const original = String(content), synced = /^\s*【[a-z0-9_-]+】\s*/.exec(original)
+  const text = synced ? original.slice(synced[0].length) : original
+  const tagged = !synced && /^\s*【([^】\n]{1,24})】\s*/.exec(text)
+  if (tagged && text.slice(tagged[0].length).trim()) return { title: tagged[1], body: text.slice(tagged[0].length).trim() }
+  const lead = synced && /^([^\s：:，。；「」（）()]{3,12})[：:]\s*(?=\S)/.exec(text)
+  if (lead) return { title: lead[1], body: text.slice(lead[0].length) }
+  const lines = text.trim().split('\n'), first = lines[0].replace(/^\s{0,3}#{1,6}\s*/, '').replace(/\*\*|__|`/g, '').trim()
   const body = lines.slice(1).join('\n').trim()
-  return first && [...first].length <= 20 && body ? { title: first, body } : { title: '', body: String(content) }
+  return first && [...first].length <= 20 && body ? { title: first, body } : { title: '', body: text }
 }
 
 // The API returns rolling 84-day Beijing buckets. A Monday-aligned page can

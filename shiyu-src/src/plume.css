@@ -206,7 +206,7 @@
 .plume-distribution .bar-label {font-size:12px;width:64px;flex-shrink:0;overflow-wrap:anywhere}
 .plume-distribution .bar-track {height:11px;background:color-mix(in srgb,var(--ink-soft) 15%,var(--bg));border-radius:2px}
 .plume-distribution .bar-fill {background:var(--plume-plus);border-radius:2px}
-.plume-distribution .bar-val {font:italic 500 15px var(--plume-display);min-width:27px;color:var(--ink)}
+.plume-distribution .bar-val {font:italic 500 15px var(--plume-display);min-width:27px;color:var(--ink);font-variant-numeric:lining-nums}
 .plume-bookplate {--plate-bg:var(--bg);position:relative;background:var(--plate-bg);border:1px solid color-mix(in srgb,var(--accent) 38%,transparent);border-radius:7px;padding:27px 19px 18px;margin:0 0 24px;isolation:isolate;text-align:center;color:var(--ink)}
 .plume-bookplate::before,.plume-bookplate::after {content:'';position:absolute;inset:5px;border:1px solid currentColor;border-radius:4px;opacity:.65;pointer-events:none;z-index:-1}
 .plume-bookplate::after {inset:9px;opacity:.4}

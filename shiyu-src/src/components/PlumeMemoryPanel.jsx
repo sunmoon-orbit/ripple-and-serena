@@ -13,6 +13,7 @@ const TABS = [
   ['书单', '', 'book'], ['日记', '', 'diary'], ['阿颖私密', 'private_阿颖', ''], ['阿言私密', 'private_阿言', ''], ['已了结', '', ''],
 ]
 const COLORS = { core: '#D4807A', long: '#D4A070', short: '#C4B070', consciousness: '#A080C0' }
+const TYPES = { memory: '日子', diary: '日记', treasure: '宝藏', tech: '技术', handoff: '交接信', window: '窗口', book: '书单', anchor: '锚点', dream: '梦境', deep: '深层' }
 const META = new Set(['core', 'long', 'short', 'consciousness', 'shared', 'private_阿颖', 'private_阿言', '阿言', '阿颖'])
 const initialFilter = () => ({ tab: 0, layer: '', type: '', preset: '', date: '', query: '', mode: 'keyword', limit: 200 })
 
@@ -35,7 +36,8 @@ function TimelineEntry({ m, onEdit, onTrash, onChanged }) {
   }, [relatedOpen, m.id])
   return <article className="plume-entry" data-memory-id={m.id}>
     <div className="plume-entry-meta"><div>
-      {m.layer && <span className="badge-layer-dot"><span className="layer-dot" style={{ background: COLORS[m.layer] || 'var(--ink-soft)' }} />{LAYERS[m.layer] || m.layer}{m.layer === 'consciousness' ? '' : '记忆'}</span>}
+      {LAYERS[m.layer] ? <span className="badge-layer-dot"><span className="layer-dot" style={{ background: COLORS[m.layer] }} />{LAYERS[m.layer]}{m.layer === 'consciousness' ? '' : '记忆'}</span>
+        : TYPES[m.type] && <span className="badge-layer-dot"><span className="layer-dot" style={{ background: 'var(--ink-faint)' }} />{TYPES[m.type]}</span>}
       {m.scope && m.scope !== 'shared' && <span className="badge badge-scope">{SCOPES[m.scope] || m.scope}</span>}
       {m.importance >= 7 && <span className="imp-text">{m.importance >= 9 ? '珍藏' : '重要'}</span>}
       {!!m.resolved && <button className="badge badge-resolved" disabled={returning} onClick={async () => {

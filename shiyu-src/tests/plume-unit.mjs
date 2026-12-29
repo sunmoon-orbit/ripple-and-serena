@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { together, count, clock, utcTime, beijingDay, shiftDay, anniversaryDays, dateLabel, memoryText, heatWindow, weeklyBars, chartCeiling, listBeijingDay } from '../src/components/plume-utils.js'
+import { together, count, clock, utcTime, beijingDay, shiftDay, anniversaryDays, dateLabel, memoryText, heatWindow, weeklyBars, chartCeiling, listBeijingDay, relativeTime } from '../src/components/plume-utils.js'
 
 test('anniversary volume and inclusive days change at Beijing midnight', () => {
   assert.deepEqual(together(new Date('2025-10-09T16:00:00Z')), { days: 1, volume: '01' })
@@ -65,4 +65,17 @@ test('Beijing date lookup merges UTC dates without duplicates or adjacent-day le
   assert.deepEqual(calls.map(c => c.date), ['2026-12-28', '2026-12-29'])
   assert.ok(calls.every(c => c.limit === 500 && c.type === '!tech'))
   assert.equal((await listBeijingDay(async () => Array.from({length:500},(_,id)=>({id,created_at:'2026-12-29 01:00:00'})),{limit:200},'2026-12-29')).truncated,true)
+})
+
+test('synced slugs are hidden, bracket titles are used, and nothing is invented', () => {
+  assert.deepEqual(memoryText('【user-serena-food-prefs-1004】她的口味：爱番茄\n\n细节'), { title: '她的口味', body: '爱番茄\n\n细节' })
+  assert.deepEqual(memoryText('【user-x-1】她：「我要能修啊」这句话说得很长很长很长很长很长'), { title: '', body: '她：「我要能修啊」这句话说得很长很长很长很长很长' })
+  assert.deepEqual(memoryText('【1128 三座山】正文'), { title: '1128 三座山', body: '正文' })
+  assert.deepEqual(memoryText('【只有标题】'), { title: '', body: '【只有标题】' })
+})
+test('days ago follows Beijing dates, matching the group heading', () => {
+  const now = new Date('2026-12-29T09:50:00Z')
+  assert.equal(relativeTime('2026-12-27 12:00:00', now), '2 天前')
+  assert.equal(relativeTime('2026-12-28 12:00:00', now), '21 小时前')
+  assert.equal(relativeTime('2026-12-27 16:30:00', now), '1 天前')
 })
