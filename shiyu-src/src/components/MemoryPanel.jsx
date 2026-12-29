@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import Cover from './Cover'
 import PlumeHome from './PlumeHome'
+import PlumeMemoryPanel from './PlumeMemoryPanel'
 import { APP, IS_ZHAOHUA } from '../config'
 import { showToast } from './Toast'
 import { ChevronLeft, Plus, RefreshCw, Search, Clock, Pencil, Trash2, Share2, Sparkles, ArrowUpDown } from 'lucide-react'
@@ -339,7 +340,11 @@ function Card({ m, onEdit, onTrash, onChanged }) {
   )
 }
 
-export default function MemoryPanel({ request, onViewChange, refreshKey = 0 }) {
+export default function MemoryPanel(props) {
+  return IS_ZHAOHUA ? <LegacyMemoryPanel {...props} /> : <PlumeMemoryPanel {...props} />
+}
+
+function LegacyMemoryPanel({ request, onViewChange, refreshKey = 0 }) {
   const clock = useClock()
   const [mems, setMems] = useState([])
   const [heat, setHeat] = useState({})

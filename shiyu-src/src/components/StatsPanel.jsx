@@ -3,10 +3,15 @@ import { api } from '../api'
 import { Sparkles } from 'lucide-react'
 import { SCOPES, LAYERS } from './MemoryPanel'
 import { IS_ZHAOHUA } from '../config'
+import PlumeStatsPanel from './PlumeStatsPanel'
 
 const TYPE_LABELS = { memory: '记忆', tech: '技术', dream: '梦境', deep: '深层', handoff: '交接信', diary: '日记', window: '窗口', anchor: '锚点', treasure: '宝藏', boot: '开窗', craft: '手作', book: '书单' }
 
-export default function StatsPanel({ children }) {
+export default function StatsPanel(props) {
+  return IS_ZHAOHUA ? <LegacyStatsPanel {...props} /> : <PlumeStatsPanel {...props} />
+}
+
+function LegacyStatsPanel({ children }) {
   const [anniv, setAnniv] = useState([])
   const [mems, setMems] = useState([])
   const [error, setError] = useState('')
