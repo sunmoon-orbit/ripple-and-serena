@@ -8,24 +8,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="拾羽" />
-  <script type="module" crossorigin src="/ripple-and-serena/shiyu/assets/index-BC7WZ_mz.js"></script>
-  <link rel="stylesheet" crossorigin href="/ripple-and-serena/shiyu/assets/index-DMl53n_R.css">
+  <script type="module" crossorigin src="/ripple-and-serena/shiyu/assets/index-BtKFPH0i.js"></script>
+  <link rel="stylesheet" crossorigin href="/ripple-and-serena/shiyu/assets/index-Bw-WsRGH.css">
 </head>
 <body>
   <div id="root"></div>
   <!-- 在 React 加载前立即读取主题，避免白色闪烁和地址栏颜色错误 -->
   <script>
     (function () {
-      var bg = { light: '#ECEEF4', blossom: '#F9F0F3', midnight: '#151B29', dawn: '#F7F2EA' };
+      var bg = { light: '#ECEEF4', blossom: '#F9F0F3', midnight: '#151B29', dawn: '#F7F2EA', paper: '#FDF8F0' };
       try {
         var s = JSON.parse(localStorage.getItem('shiyu-store') || '{}');
-        var t = (s.state && s.state.theme) || 'light';
+        var t = (s.state && s.state.theme) || (document.title === '昭华记忆库' ? 'light' : 'paper');
         var color = bg[t] || bg.light;
         document.documentElement.setAttribute('data-theme', t);
         document.documentElement.style.background = color;
