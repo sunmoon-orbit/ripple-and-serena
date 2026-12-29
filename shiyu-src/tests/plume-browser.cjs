@@ -190,13 +190,18 @@ async function main() {
     }
     await page.getByRole('button',{name:'已了结 ↩',exact:true}).click();await page.getByText('暂无记忆',{exact:true}).waitFor();assert.equal(state.memories[2].resolved,false);
     await nav('时间轴').click();await settled();
+    // 自己画的下拉：不许再有系统原生 select；点空白收起、Esc 收起
+    const choose=async(label,option)=>{await page.getByRole('button',{name:label,exact:true}).click();await page.getByRole('listbox',{name:label,exact:true}).getByRole('option',{name:option,exact:true}).click();assert.equal(await page.getByRole('listbox').count(),0)};
+    assert.equal(await page.locator('select').count(),0);
+    await page.getByRole('button',{name:'记忆层级',exact:true}).click();await page.mouse.click(5,5);assert.equal(await page.getByRole('listbox').count(),0);
+    await page.getByRole('button',{name:'记忆层级',exact:true}).click();await page.keyboard.press('Escape');assert.equal(await page.getByRole('listbox').count(),0);
     for(const layer of ['core','long','short','consciousness','']) {
       const response=page.waitForResponse(r=>r.url().includes('/api/memories/filter'));
-      await page.getByLabel('记忆层级',{exact:true}).selectOption(layer);await response;await settled();
+      await choose('记忆层级',{core:'核心',long:'长期',short:'短期',consciousness:'意识','':'全部层级'}[layer]);await response;await settled();
       assert.equal(state.calls.filter(c=>c.key==='/memories/filter').at(-1).query.layer||'',layer);
     }
     for(const [value,expected] of [['date:desc',101],['date:asc',103],['importance:desc',102],['importance:asc',101],['arousal:desc',102],['arousal:asc',101]]) {
-      await page.getByLabel('记忆排序',{exact:true}).selectOption(value);
+      await choose('记忆排序',({date:'时间',importance:'重要性',arousal:'情绪强度'})[value.split(':')[0]]+(value.endsWith('desc')?' ↓':' ↑'));
       assert.equal(await page.locator('.plume-entry').first().getAttribute('data-memory-id'),String(expected));
       assert.equal(await page.locator('.plume-date-heading').count(),value.startsWith('date')?3:0);
     }

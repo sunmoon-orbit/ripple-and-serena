@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import { Editor, SCOPES, LAYERS } from './MemoryPanel'
 import PlumeHome from './PlumeHome'
+import PlumeSelect from './PlumeSelect'
 import PlumePage, { PlumeArt } from './PlumePage'
 import { showToast } from './Toast'
 import { beijingDay, dateLabel, relativeTime, utcTime, memoryText, listBeijingDay } from './plume-utils'
@@ -107,7 +108,12 @@ export default function PlumeMemoryPanel({ request, onViewChange, refreshKey = 0
     {(preset || filter.date || filter.mode === 'semantic') && <div className="plume-filter-summary"><span>{preset || (filter.date ? filter.date.slice(5) : '语义搜索')} · {loading || error ? '—' : (truncated ? '≥ ' : '') + rows.length} 条</span><button aria-label="清除筛选" onClick={() => { setFilter(initialFilter()); setDraft('') }}><X size={17} /></button></div>}
     <form className="plume-timeline-search" onSubmit={e => { e.preventDefault(); search('keyword') }}><label className="search-box"><Search size={19} strokeWidth={1.5} /><input ref={input} value={draft} placeholder="搜索记忆…" aria-label="搜索记忆" onChange={e => setDraft(e.target.value)} /></label><button type="button" className="plume-semantic" title="语义搜索" aria-label="语义搜索" disabled={loading} onClick={() => search('semantic')}><Sparkles size={22} strokeWidth={1.5} /></button></form>
     <div className="plume-timeline-tabs" role="group" aria-label="记忆分类">{TABS.map(([label, scope, type], i) => <button key={label} aria-pressed={filter.tab === i} onClick={() => setFilter(f => ({ ...f, tab: i, type, preset: '', mode: 'keyword', limit: 200 }))}>{label}</button>)}</div>
-    <div className="plume-selects"><select aria-label="记忆层级" value={filter.layer} onChange={e => setFilter(f => ({ ...f, layer: e.target.value, preset: '', limit: 200, mode: 'keyword' }))}><option value="">全部层级</option>{filter.layer === 'none' && <option value="none">无层级</option>}{Object.entries(LAYERS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select><select aria-label="记忆排序" value={sort} disabled={filter.mode === 'semantic'} onChange={e => setSort(e.target.value)}>{[['date', '时间'], ['importance', '重要性'], ['arousal', '情绪强度']].flatMap(([value, label]) => ['desc', 'asc'].map(dir => <option key={value + dir} value={`${value}:${dir}`}>{label} {dir === 'desc' ? '↓' : '↑'}</option>))}</select></div>
+    <div className="plume-selects">
+      <PlumeSelect label="记忆层级" value={filter.layer} onChange={layer => setFilter(f => ({ ...f, layer, preset: '', limit: 200, mode: 'keyword' }))}
+        options={[['', '全部层级'], ...(filter.layer === 'none' ? [['none', '无层级']] : []), ...Object.entries(LAYERS)]} />
+      <PlumeSelect label="记忆排序" value={sort} disabled={filter.mode === 'semantic'} onChange={setSort}
+        options={[['date', '时间'], ['importance', '重要性'], ['arousal', '情绪强度']].flatMap(([key, label]) => [[`${key}:desc`, `${label} ↓`], [`${key}:asc`, `${label} ↑`]])} />
+    </div>
     {loading && <p className="plume-loading" role="status">正在翻阅…</p>}
     {error && <p className="plume-load-error" role="alert">暂时没取到记忆。<button onClick={() => setRetry(n => n + 1)}>重试列表</button></p>}
     {!loading && !error && <><div className={'mem-list plume-timeline-list' + (grouped ? ' grouped' : '')}>{groups.map(group => <section key={group.key} className="plume-date-group">{grouped && <h3 className="plume-date-heading">{dateLabel(group.key, new Date(today + 'T12:00:00+08:00'))}</h3>}{group.rows.map(m => <TimelineEntry key={m.id} m={m} onEdit={setEditor} onTrash={trash} onChanged={() => setRetry(n => n + 1)} />)}</section>)}</div>

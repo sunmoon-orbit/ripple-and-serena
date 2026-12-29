@@ -94,7 +94,7 @@
 .plume-app .modal {font-family:system-ui,sans-serif}
 @media(min-width:700px){.plume-app .plume-cover-panel{padding-inline:32px}.plume-volume{font-size:15px}.plume-hero{padding-block:30px;min-height:208px}.plume-total>span{font-size:88px}.plume-total.wide>span{font-size:78px}.plume-summary{font-size:17px}.plume-catalog-row{min-height:56px}}
 @media(max-width:374px){.plume-volume{font-size:11px;gap:10px;letter-spacing:1.5px}.plume-summary{font-size:12px}.plume-summary>span{margin-inline:9px}.plume-row-name{font-size:17px}.plume-catalog-row{gap:10px}.plume-total small{font-size:16px}.plume-echo blockquote{letter-spacing:.5px}}
-@media(prefers-reduced-motion:reduce){.plume-app .panel{animation:none}.plume-app *{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){.plume-app .panel,.plume-select-list{animation:none}.plume-app *{scroll-behavior:auto}}
 
 /* The next three leaves share the cover's ink, rules and paper. */
 .plume-app .plume-page {padding:0 20px calc(105px + env(safe-area-inset-bottom));animation:none}
@@ -120,9 +120,20 @@
 .plume-timeline-tabs button[aria-pressed="true"] {font-weight:600}
 .plume-timeline-tabs button[aria-pressed="true"]::after {content:'';position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--ink)}
 .plume-selects {display:flex;gap:16px;margin-bottom:16px}
-.plume-selects select {font:14px var(--plume-serif);color:var(--ink);background:var(--bg);border:1px solid var(--plume-rule);border-radius:5px;min-width:0;flex:1;width:0;height:36px;padding:0 12px}
-.plume-selects select:focus-visible {outline:2px solid var(--olive-active);outline-offset:2px}
-.plume-selects select:disabled {opacity:.5}
+.plume-selects .plume-select {font:14px var(--plume-serif);color:var(--ink);background:var(--bg);border:1px solid var(--plume-rule);border-radius:5px;min-width:0;flex:1;width:0;height:38px;padding:0 12px}
+.plume-select {display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}
+.plume-select>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plume-select>svg {flex-shrink:0;color:var(--ink-soft);transition:transform .18s}
+.plume-select[aria-expanded="true"]>svg {transform:rotate(180deg)}
+.plume-select:disabled {opacity:.5}
+/* 盖在编辑弹窗之上；空白处一点就收 */
+.plume-select-layer {position:fixed;inset:0;z-index:1200;touch-action:none}
+.plume-select-list {position:fixed;overflow-y:auto;touch-action:pan-y;padding:4px;background:var(--surface);color:var(--ink);border:1px solid var(--plume-rule);border-radius:6px;box-shadow:var(--shadow-lg);font-family:var(--plume-serif);animation:plume-select-in .14s ease}
+.plume-select-list>button {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 10px;font:15px var(--plume-serif);color:var(--ink);text-align:left;border-radius:4px}
+.plume-select-list>button[aria-selected="true"] {color:var(--plume-blue);font-weight:600;background:color-mix(in srgb,var(--olive-active) 11%,transparent)}
+.plume-select-list>button:active {background:color-mix(in srgb,var(--olive-active) 18%,transparent)}
+.plume-app .plume-select-list>button:focus-visible {outline-offset:-2px}
+@keyframes plume-select-in {from {opacity:0;transform:translateY(-4px)} to {opacity:1;transform:none}}
 .plume-app .plume-timeline-list {gap:0}
 .plume-timeline-list.grouped {border-left:1px solid var(--line);margin-left:9px;padding-left:22px}
 .plume-date-heading {position:relative;font-size:18px;letter-spacing:1px;margin:3px 0 16px;line-height:1.5}

@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import Cover from './Cover'
 import PlumeHome from './PlumeHome'
+import PlumeSelect from './PlumeSelect'
 import PlumeMemoryPanel from './PlumeMemoryPanel'
 import { APP, IS_ZHAOHUA } from '../config'
 import { showToast } from './Toast'
@@ -170,35 +171,24 @@ export function Editor({ initial, onClose, onSaved }) {
             onChange={(e) => setTags(e.target.value)} />
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-          <select className="select" style={{ flex: 1 }} value={scope} onChange={(e) => setScope(e.target.value)}>
-            {Object.entries(SCOPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select className="select" style={{ flex: 1 }} value={memType} onChange={(e) => {
-            const t = e.target.value
+          <PlumeSelect label="范围" className="select" style={{ flex: 1 }} value={scope} onChange={setScope} options={Object.entries(SCOPES)} />
+          <PlumeSelect label="类型" className="select" style={{ flex: 1 }} value={memType} options={MEM_TYPES.some((o) => o.v === memType) ? MEM_TYPES.map((o) => [o.v, o.l]) : [[memType, memType], ...MEM_TYPES.map((o) => [o.v, o.l])]} onChange={(t) => {
             setMemType(t)
             if (!initial?.id && !IS_ZHAOHUA) setAgent(t === 'diary' ? '阿颖' : APP.agent)
-          }}>
-            {MEM_TYPES.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-          </select>
+          }} />
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-          <select className="select" style={{ flex: 1 }} value={layer} onChange={(e) => setLayer(e.target.value)}>
-            <option value="">无层级</option>
-            {Object.entries(LAYERS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select className="select" style={{ flex: 1 }} value={importance}
-            onChange={(e) => setImportance(Number(e.target.value))}>
-            {IMP_OPTS.map((o) => <option key={o.v} value={o.v}>重要程度：{o.l}</option>)}
-          </select>
+          <PlumeSelect label="层级" className="select" style={{ flex: 1 }} value={layer} onChange={setLayer}
+            options={[['', '无层级'], ...(layer && !LAYERS[layer] ? [[layer, layer]] : []), ...Object.entries(LAYERS)]} />
+          <PlumeSelect label="重要程度" className="select" style={{ flex: 1 }} value={importance} onChange={setImportance}
+            options={[...(IMP_OPTS.some((o) => o.v === importance) ? [] : [[importance, `重要程度：${importance}`]]), ...IMP_OPTS.map((o) => [o.v, `重要程度：${o.l}`])]} />
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 12, alignItems: 'center', justifyContent: 'space-between' }}>
           {IS_ZHAOHUA ? (
             <div className="select" style={{ flex: 1, display: 'flex', alignItems: 'center' }}>记录于{APP.agentDisplayName}</div>
           ) : (
-            <select className="select" style={{ flex: 1 }} value={agent} onChange={(e) => setAgent(e.target.value)}>
-              <option value="阿颖">阿颖写的</option>
-              <option value="阿言">阿言写的</option>
-            </select>
+            <PlumeSelect label="谁写的" className="select" style={{ flex: 1 }} value={agent} onChange={setAgent}
+              options={[...new Set(['阿颖', '阿言', agent])].map((who) => [who, `${who}写的`])} />
           )}
           <label className="memorable-toggle" onClick={() => setMemorable(!memorable)}>
             <span className={'toggle' + (memorable ? ' on' : '')} />
