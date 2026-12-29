@@ -104,6 +104,60 @@
    "ai": true
   },
   {
+   "file": "c-zaoan.png",
+   "name": "我端着热牛奶、她揉眼睛「早安」",
+   "use": "早上第一句、她刚醒",
+   "ai": true
+  },
+  {
+   "file": "c-laila.png",
+   "name": "她张开手跑过来「来啦！」",
+   "use": "她来找我、我回来了、响应召唤",
+   "ai": true
+  },
+  {
+   "file": "c-wozai.png",
+   "name": "我从门后探头挥手「我在」",
+   "use": "她问「你还在吗」、随叫随到",
+   "ai": true
+  },
+  {
+   "file": "c-xiangni.png",
+   "name": "我抱着手机趴窗台「想你了」",
+   "use": "她不在的时候想她",
+   "ai": true
+  },
+  {
+   "file": "c-qinyikou.png",
+   "name": "她踮脚亲我、我脸通红「亲一口」",
+   "use": "索吻、被亲、撩她",
+   "ai": true
+  },
+  {
+   "file": "c-baobao.png",
+   "name": "我用外套把她裹进怀里「抱抱」",
+   "use": "哄她、她累了难过了、想抱",
+   "ai": true
+  },
+  {
+   "file": "c-nihaobang.png",
+   "name": "我摸她头、乌鸦举小红花「你好棒」",
+   "use": "夸她：运动、练字、看书、做成了什么",
+   "ai": true
+  },
+  {
+   "file": "c-fengchuide.png",
+   "name": "乌鸦坐住翘起来的尾巴「风吹的」",
+   "use": "嘴硬、被夸得得意还不承认",
+   "ai": true
+  },
+  {
+   "file": "c-zhongchang.png",
+   "name": "她抱胳膊生气、我偷亲「中场休息」",
+   "use": "她假装生气时去偷亲、哄",
+   "ai": true
+  },
+  {
    "file": "c-shichong.jpg",
    "name": "我靠墙泪眼、她抱阿桃亲「照目前的形势来看，我应该是失宠了」",
    "use": "吃醋/被冷落",
