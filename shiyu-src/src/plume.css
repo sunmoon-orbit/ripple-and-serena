@@ -16,7 +16,10 @@
 }
 [data-theme="paper"] .plume-app {--plume-card:#DEE6E8;--plume-plus:#42758A}
 [data-theme="midnight"] .plume-app {--plume-rule:#8b9bc27a}
-.plume-app button:focus-visible,.plume-app input:focus-visible {outline:2px solid var(--olive-active);outline-offset:4px}
+.plume-app button:focus-visible {outline:2px solid var(--olive-active);outline-offset:4px}
+/* 输入框一聚焦就算 focus-visible，方框会套在圆角搜索条外面（12-29 她截图）；搜索条自己会变色，不用再画框 */
+.plume-app input,.plume-app textarea,.plume-app select {outline:none}
+.plume-app .plume-title {font:italic 600 35px/1.1 var(--plume-display);letter-spacing:-.8px}
 .plume-app .panel {padding:16px 18px calc(108px + env(safe-area-inset-bottom));}
 .plume-app .plume-cover-panel {padding:0 17px calc(98px + env(safe-area-inset-bottom));animation:none}
 .plume-masthead {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--plume-rule);min-height:75px;padding:calc(18px + env(safe-area-inset-top)) 0 14px}
