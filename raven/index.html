@@ -5368,6 +5368,32 @@ let activeSttController = null
 let callActive = false
 let callSeq = 0   // 1125：每通电话一个号。上一通 [hangup] 的 60 秒保底计时器没清，她马上打回来，第二通 38 秒就被当成「阿言挂的」挂掉了
 let pendingCallEnd = null
+// 12-29 赖床窗口（思路来自 Cheiineeey/callhome，自己按这边的结构写的）：我说完「再见」不立刻挂，线再留 16 秒，
+// 她只要出声就作废，接着聊。lingering=这会儿在留线；听到人声先停表，真发出一句话才算她把我留下，只「嗯」一声或没听清就重新数。
+// 屋里吵、一直误判也不会没完没了：从念完算起最多留 45 秒（她正说着、正转写的时候不算到点）。
+const LINGER_MS = 16000, LINGER_MAX = 45000
+let lingering = false, lingerTimer = null, lingerEnd = 0, hangGuard = null
+function holdLinger() { clearTimeout(lingerTimer); lingerTimer = null }
+function stopLinger() { holdLinger(); lingering = false; clearTimeout(hangGuard); hangGuard = null }
+function armLinger(ms = LINGER_MS) {
+  holdLinger()
+  if (!lingering || !callActive) return
+  const seq = callSeq
+  lingerTimer = setTimeout(() => {
+    lingerTimer = null
+    if (!lingering || !callActive || callSeq !== seq) return
+    if (activeSttController || voiceStarting || (mediaRecorder && !recordingAuto)) { armLinger(2000); return }   // 她正在说或正在转写
+    closeCall('ai')
+  }, Math.max(Math.min(ms, 2000), Math.min(ms, lingerEnd - Date.now())))
+}
+function startLinger() {
+  if (!callActive) return
+  clearTimeout(hangGuard); hangGuard = null
+  lingering = true; lingerEnd = Date.now() + LINGER_MAX
+  armLinger()
+  setCallStatus(callAuto ? '乌鸦还没舍得挂，想说就说' : '乌鸦还没舍得挂，点麦克风还能留住他')
+  setTimeout(() => { if (lingering) autoListen() }, 450)
+}
 let callStartedAt = 0
 let callTimerId = null
 let callHadInteraction = false
@@ -5429,6 +5455,7 @@ function loadVad() {
 function watchVoice(stream, opts, onEnd) {
   let done = false, rms = null, mic = null, spoke = false
   const t0 = performance.now()
+  const silentMs = opts.silentMs || (opts.auto ? 8000 : 20000)
   const finish = why => {
     if (done) return; done = true
     clearInterval(timer); clearTimeout(slow)
@@ -5437,7 +5464,7 @@ function watchVoice(stream, opts, onEnd) {
   }
   const timer = setInterval(() => {                       // 两个兜底时限和老办法一样
     const t = performance.now() - t0
-    if (!spoke && !rms && t >= (opts.auto ? 8000 : 20000)) finish('silent')
+    if (!spoke && !rms && t >= silentMs) finish('silent')
     if (t >= 75000) finish('long')
   }, 250)
   const fallback = () => { if (!done && !rms && !mic) rms = watchVoiceRms(stream, opts, finish) }
@@ -5449,7 +5476,7 @@ function watchVoice(stream, opts, onEnd) {
     getStream: async () => stream, pauseStream: async () => {}, resumeStream: async () => stream,   // 用录音那条流，别让它自己关麦
     positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35,
     redemptionMs: 1800, minSpeechMs: 250, preSpeechPadMs: 0,
-    onSpeechRealStart: () => { spoke = true },
+    onSpeechRealStart: () => { spoke = true; opts.onVoice?.() },
     onSpeechEnd: () => { if (spoke) finish('spoke') },
   })).then(m => {
     if (done || rms) { m.destroy().catch(() => {}); return }
@@ -5462,7 +5489,7 @@ function watchVoice(stream, opts, onEnd) {
 }
 
 // 老办法：按音量猜。Silero 用不了时兜底
-function watchVoiceRms(stream, { auto }, onEnd) {
+function watchVoiceRms(stream, { auto, silentMs = auto ? 8000 : 20000, onVoice }, onEnd) {
   const ctx = getSharedAudioContext(); if (!ctx) return () => {}
   let node, an
   try { node = ctx.createMediaStreamSource(stream); an = ctx.createAnalyser(); an.fftSize = 1024; node.connect(an) } catch { return () => {} }
@@ -5475,9 +5502,9 @@ function watchVoiceRms(stream, { auto }, onEnd) {
     const rms = Math.sqrt(sum / buf.length), now = performance.now(), dt = now - last; last = now
     if (now - t0 < 350) { floor += rms; floorN++; return }            // 头 0.35 秒量一下环境有多吵
     const thr = Math.max(0.018, (floorN ? floor / floorN : 0) * 2.6)
-    if (rms > thr) { spokeMs += dt; lastVoice = now }
+    if (rms > thr) { if (spokeMs < 260 && spokeMs + dt >= 260) onVoice?.(); spokeMs += dt; lastVoice = now }
     if (spokeMs >= 260 && now - lastVoice >= 1300) return finish('spoke')
-    if (spokeMs < 260 && now - t0 >= (auto ? 8000 : 20000)) return finish('silent')
+    if (spokeMs < 260 && now - t0 >= silentMs) return finish('silent')
     if (now - t0 >= 75000) return finish('long')
   }, 60)
   return () => finish('')
@@ -5582,6 +5609,7 @@ function openCall(fromAi = false) {
   callFromAi = !!fromAi
   const audioCtx = getSharedAudioContext()
   if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => {})
+  stopLinger()
   callActive = true; callSeq++
   if (callAuto && !vadBroken) loadVad().catch(() => {})   // 先把断句模型拉着，第一句就用得上
   voiceReplyUntil = 0
@@ -5651,6 +5679,7 @@ function closeCall(by) {
   if (by === 'ai') record.by = 'ai'
   if (callFromAi) record.caller = 'ai'
   callActive = false
+  stopLinger()
   stopQuiet(); waitingReply = false
   voiceReplyUntil = 0
   clearInterval(callTimerId)
@@ -5714,9 +5743,12 @@ function handleCallReply(text, msgEl, hangup = false) {
   callHadInteraction = true
   const seq = callSeq, live = () => callActive && callSeq === seq   // 只挂这一通
   const firstAfterHer = waitingReply; waitingReply = false
+  stopLinger()   // 他又说话了，上一句的「再见」不算；这一句要是也带挂断，念完重新留线
   // 自动开着的麦还在等她出声，他的下一句就来了：这一段不要了，免得把他的朗读当成她说的
   if (mediaRecorder && recordingAuto && mediaRecorder.state === 'recording') { discardRecording = true; try { mediaRecorder.stop() } catch {} }
   const parts = splitCallReply(text)
+  let bye = hangup   // 只管这一次：以后重放这条语音，不能再把电话挂了
+  const linger = () => { if (bye && live()) { bye = false; startLinger() } }
   if (parts.main || parts.translation) appendCallLine('assistant', parts.main || '（乌鸦发来了一条消息）', parts.translation)
   setCallStatus(parts.main ? '乌鸦准备开口…' : '乌鸦发来了一条消息')
   let wasPlaying = false
@@ -5725,8 +5757,8 @@ function handleCallReply(text, msgEl, hangup = false) {
     const state = event.detail?.state
     if (state === 'loading') setCallStatus('乌鸦准备开口…')
     else if (state === 'playing') setCallStatus('乌鸦正在说话，点麦克风可以打断', true)
-    else if (state === 'error') { setCallStatus('这句没能读出来，再点一次麦克风继续说'); if (hangup) setTimeout(() => { if (live()) closeCall('ai') }, 1500) }
-    else if (hangup) { if (wasPlaying) setTimeout(() => { if (live()) closeCall('ai') }, 700) }   // 他说了这句就挂：念完再挂
+    else if (state === 'error') { setCallStatus('这句没能读出来，再点一次麦克风继续说'); linger() }
+    else if (bye) { if (wasPlaying) linger() }   // 他说了这句就挂：念完留一会儿线；她点麦克风掐断的就是不让挂
     else if (!mediaRecorder && !activeSttController) {
       setCallStatus('点麦克风，接着说')
       // 刚才是在念、现在停了：要是她点麦克风掐断的，那边已经在开麦了，autoListen 里会看见并让开
@@ -5735,8 +5767,8 @@ function handleCallReply(text, msgEl, hangup = false) {
     wasPlaying = state === 'playing'
   })
   if (parts.main) autoReadReply(msgEl)
-  else if (hangup) setTimeout(() => { if (live()) closeCall('ai') }, 700)
-  if (hangup) setTimeout(() => { if (live()) closeCall('ai') }, 60000)   // 念卡住了也别一直挂着
+  else linger()
+  if (bye) hangGuard = setTimeout(() => { hangGuard = null; linger() }, 60000)   // 念卡住了也别一直挂着；她接了话或开始留线就清掉
 }
 
 function syncMicState(state) {
@@ -5789,6 +5821,7 @@ async function transcribeAndSend(blob, forCall, wasAuto = false) {
     }
     voiceReplyUntil = Date.now() + 5 * 60 * 1000
     pendingCut = takeTtsCut()
+    if (forCall) stopLinger()   // 她开口了：不挂了
     stopQuiet(); waitingReply = true
     sendMsg((voiceBilingual ? '【语音·双语】' : '【语音】') + text)
   } catch (error) {
@@ -5798,6 +5831,7 @@ async function transcribeAndSend(blob, forCall, wasAuto = false) {
     clearTimeout(sttTimer); sttTimedOut = false
     if (activeSttController === controller) activeSttController = null
     syncMicState('idle')
+    if (forCall && lingering) { armLinger(); if (wasAuto && callActive && callAuto && !resumeAfter) resumeAfter = true }   // 没发出去（没听清、只嗯了一声）：重新数
     if (resumeAfter && callActive && callAuto) setTimeout(() => autoListen(), 300)
   }
 }
@@ -5860,10 +5894,11 @@ async function startRecording(forCall = false, auto = false) {
     recordingForCall = false; recordingAuto = false
     if (stopVad) { stopVad(); stopVad = null }
     syncMicState('idle')
-    if (discardRecording) { discardRecording = false; if (wasForCall && callActive) setCallStatus('点麦克风，接着说'); return }
+    if (discardRecording) { discardRecording = false; if (wasForCall && callActive && !lingering) setCallStatus('点麦克风，接着说'); return }
     const blob = new Blob(recordedChunks, { type: recorder.mimeType || 'audio/webm' })
     if (blob.size < 1200) {
       showVoiceError('录音太短了，再说一次吧')
+      if (wasForCall) armLinger()
       return
     }
     transcribeAndSend(blob, wasForCall, wasAuto)
@@ -5878,10 +5913,11 @@ async function startRecording(forCall = false, auto = false) {
     return
   }
   syncMicState('recording')
-  if (forCall) setCallStatus(callAuto ? '正在听你说话，说完会自己发' : '正在听你说话，再点一下发送')
+  if (forCall && lingering && !auto) holdLinger()   // 她自己点了麦克风：先别数了
+  if (forCall) setCallStatus(lingering && auto ? '乌鸦还没舍得挂，想说就说' : callAuto ? '正在听你说话，说完会自己发' : '正在听你说话，再点一下发送')
   // 自动断句只在通话里、开关开着时管；关着就还是老样子，点第二下才发
   if (forCall && callAuto) {
-    stopVad = watchVoice(stream, { auto }, why => {
+    stopVad = watchVoice(stream, { auto, silentMs: lingering && auto ? LINGER_MS + 1500 : 0, onVoice: () => { if (lingering) holdLinger() } }, why => {
       if (mediaRecorder !== recorder || recorder.state !== 'recording') return
       if (why === 'silent') discardRecording = true     // 从头到尾没出声：不送去转写
       try { recorder.stop() } catch {}
@@ -6075,6 +6111,8 @@ function sendCallText() {
   setCallStatus('已经告诉乌鸦，等他回答…')
   voiceReplyUntil = Date.now() + 5 * 60 * 1000
   pendingCut = takeTtsCut()
+  stopLinger()
+  if (mediaRecorder && recordingAuto && mediaRecorder.state === 'recording') { discardRecording = true; try { mediaRecorder.stop() } catch {} }
   stopQuiet(); waitingReply = true
   sendMsg((voiceBilingual ? '【语音·双语】' : '【语音】') + text)
   input.value = ''
@@ -6092,6 +6130,7 @@ callBtn.addEventListener('click', () => {
 })
 document.getElementById('call-hangup').addEventListener('click', closeCall)
 document.getElementById('call-text-send').addEventListener('click', sendCallText)
+document.getElementById('call-text-input').addEventListener('input', () => { if (lingering) { lingerEnd = Date.now() + LINGER_MAX; armLinger() } })   // 正在打字也算没走
 document.getElementById('call-text-input').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); sendCallText() }
 })
