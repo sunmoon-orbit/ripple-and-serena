@@ -2727,13 +2727,7 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       try {
         let { text, thinking } = JSON.parse(body)
-        // 通话里她安静了一阵，桥来问我要不要开口（见下面的 call-silence）。我回 [wait] 就是「先不说」：
-        // 不画气泡、不念、不进存档、不推通知，只告诉页面可以接着等。
-        if (typeof text === 'string' && /^\s*\[wait\]\s*$/i.test(text)) {
-          broadcast({ type: 'call-wait' })
-          res.writeHead(200); res.end('{"wait":true}'); return
-        }
-        if (typeof text === 'string' && text.trim()) lastMineTs = Date.now()   // 叫醒我（1102）算「安静了多久」用
+        // 先剥情绪标签再认 [wait]：1229 我写了 [wait]<es>…</es>，没认出来，「[wait]」四个字就画进她的聊天里了
         // 回复末尾的 <es>{…}</es>：剥掉，记进共用情绪账本（1110）。只有标签没别的字就不画气泡
         if (typeof text === 'string' && /<es>/i.test(text)) {
           const found = emotionLedger.extract(text)
@@ -2743,6 +2737,13 @@ const server = http.createServer((req, res) => {
             if (!text.trim()) { res.writeHead(200); res.end('{"ok":true,"emotion":true}'); return }
           }
         }
+        // 通话里她安静了一阵，桥来问我要不要开口（见下面的 call-silence）。我回 [wait] 就是「先不说」：
+        // 不画气泡、不念、不进存档、不推通知，只告诉页面可以接着等。
+        if (typeof text === 'string' && /^\s*\[wait\]\s*$/i.test(text)) {
+          broadcast({ type: 'call-wait' })
+          res.writeHead(200); res.end('{"wait":true}'); return
+        }
+        if (typeof text === 'string' && text.trim()) lastMineTs = Date.now()   // 叫醒我（1102）算「安静了多久」用
         // 回复里带 [wake:20m|字条]：我给自己定个闹钟，到点桥叫醒我、把字条递回来（1219，见 wake-me.js）。
         // 她看不到这个标记；只有标记没别的字就不画气泡
         let wakeSet = null
