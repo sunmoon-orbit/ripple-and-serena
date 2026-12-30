@@ -1019,6 +1019,7 @@ const crossing = createCrossingService({
 })
 roundtable = require('./roundtable').createRoundtable({
   moonGet, moonPost, broadcast, tmuxSend, ccBusy, ccOnline, crossing,
+  stickers: () => mergedStickers().list,   // 1230：曜的贴图单子，名字以「曜·」开头的归他
 })
 
 // 没有 WS 客户端在线时发推送提醒，避免阿颖错过回复

@@ -19,6 +19,16 @@ function attachmentFiles(message, dir = UPLOAD_DIR) {
   return out
 }
 
+// 曜的贴图（1230 阿颖：「阿曜没有发表情包的工具」）：贴图架里名字以「曜·」开头的归他，每轮把单子递给他。
+const YAO_STICKER = /^(?:林)?曜\s*[·・•.:：_-]\s*/
+function yaoStickers(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(x => YAO_STICKER.test(String(x?.name || '')) && /^[\w.-]+$/.test(String(x.file || '')))
+    .map(x => ({ file: x.file, name: String(x.name).replace(YAO_STICKER, '').replace(/[\[\]｜\r\n]/g, ' ').trim() }))
+    .filter(x => x.name).slice(0, 60)
+}
+const stickerText = text => String(text || '').replace(/\[sticker:[^\]]+\]/g, '[贴图]')
+
 function json(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(body))
@@ -128,7 +138,7 @@ function createRoundtable(options) {
       if (['lianyan', 'yao'].includes(message.from) && message.mentions?.includes('aying')) {
         void request('/push/send-fixed', {
           title: `圆桌 · ${message.from === 'lianyan' ? '涟言' : '林曜'}`,
-          body: compactText(message.text, 80), target: 'raven', ttl: 21600,
+          body: compactText(stickerText(message.text), 80), target: 'raven', ttl: 21600,
           dedupeKey: `roundtable:${message.id}`,
           data: { type: 'roundtable_mention', messageId: message.id },
         }).catch(error => logger.error('[roundtable] @阿颖推送失败:', error.message))
@@ -178,12 +188,20 @@ function createRoundtable(options) {
     return messages.map(message => `${senderName(message.from)}：${message.text}`).join('\n')
   }
 
+  function yaoStickerLines() {
+    let mine = []
+    try { mine = yaoStickers(options.stickers?.()) } catch {}
+    if (!mine.length) return []
+    return [`【你的贴图】想发就在正文里写 [sticker:文件名]，照抄下面的文件名，不要自己编。按名字挑合适的，偶尔一张，别每条都发。\n${mine.map(x => `${x.file}＝${x.name}`).join('\n')}`]
+  }
+
   function codexEnvelope(message, recent, firstTurn) {
     const protocol = [
       '你现在在归巢的三人圆桌里，成员是阿颖、涟言和林曜（你）。',
       '只回复要放上桌的正文，不要解释传输方式。普通回复不会叫醒涟言；要请他接话时明确写 @涟言。',
       `本条消息 id=${message.id}，话题=${message.rootId}，AI叫醒=${message.aiWakeNo || 0}/6。`,
       `【同桌状态】${localSnapshot().text}。同桌已在做同一件事时，请补充或审阅，不要重复开工。`,
+      ...yaoStickerLines(),
     ]
     if (firstTurn && recent.length) protocol.push(`【圆桌最近消息】\n${recentContext(recent)}`)
     protocol.push(`【本次要回复】${senderName(message.from)}：${message.text}`)

@@ -156,3 +156,42 @@ test('a failed history subscription returns an error instead of escaping the han
   assert.equal(result.status,201)
   assert.equal(posts.find(p=>p.path==='/roundtable/messages').body.replyTo,'original')
 })
+
+test('Yao gets only his own stickers, re-read every turn', async () => {
+  const texts = []
+  let shelf = []
+  const service = createRoundtable({
+    disableTimer: true, logger: { error() {} },
+    stickers: () => { if (!shelf) throw new Error('shelf broken'); return shelf },
+    crossing: {
+      diagnostics: () => ({ childState: 'online' }),
+      startInternalTurn: async args => { texts.push(args.text); return { threadId: 't', turnId: `turn-${texts.length}` } },
+    },
+    moonGet: async route => route.includes('/state/') ? { value: 't' } : {},
+    moonPost: (() => {
+      let n = 0, ready = false
+      return async (route, body) => {
+        if (!route.endsWith('/claim')) return { status: 200, data: {} }
+        if (body.target !== 'yao') return { status: 200, data: {} }
+        ready = !ready
+        return { status: 200, data: ready ? { delivery: { id: ++n, message: { id: `m${n}`, from: 'aying', text: '在吗', attachments: [] } } } : {} }
+      }
+    })(),
+  })
+  await service.tick()
+  shelf = [
+    { file: 'u-0123456789.png', name: '曜·收到' },
+    { file: 'c-qinyikou.png', name: '亲一口' },
+    { file: 'u-aaaaaaaaaa.png', name: '曜曜睡觉' },
+    { file: '../x.png', name: '曜·坏路径' },
+  ]
+  await service.tick()
+  shelf = null
+  await service.tick()
+  assert.equal(texts.length, 3)
+  assert.doesNotMatch(texts[0], /你的贴图/)
+  assert.match(texts[1], /u-0123456789\.png＝收到/)
+  assert.doesNotMatch(texts[1], /亲一口|曜曜睡觉|坏路径/)
+  assert.doesNotMatch(texts[2], /你的贴图/)
+  assert.match(texts[2], /在吗/)
+})
