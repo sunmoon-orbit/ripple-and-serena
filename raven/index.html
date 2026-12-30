@@ -1787,7 +1787,7 @@
     <div id="look-hub" hidden><div id="look-hub-card">
       <div class="lh-title"><b>外观</b><button class="lh-x" type="button" id="lh-close">关掉</button></div>
       <div class="lh-row" data-k="theme"><button class="lh-head" type="button"><span class="lh-name">主题</span><span class="lh-now" id="lh-theme-now"></span><span class="lh-caret">›</span></button>
-        <div class="lh-body"><button type="button" id="lh-theme-next">换下一个主题</button></div></div>
+        <div class="lh-body"><button type="button" id="lh-theme-next">换下一个主题</button><button type="button" id="lh-theme-pal">自己调颜色（调色盘）</button></div></div>
       <div class="lh-row" data-k="bg"><button class="lh-head" type="button"><span class="lh-name">背景</span><span class="lh-now" id="lh-bg-now"></span><span class="lh-caret">›</span></button>
         <div class="lh-body"><button type="button" id="lh-bg-pick">选择图片</button><button type="button" id="lh-bg-fit"></button><button type="button" id="lh-bg-clear">恢复纯色</button></div></div>
       <div class="lh-row" data-k="avatar"><button class="lh-head" type="button"><span class="lh-name">头像</span><span class="lh-now" id="lh-av-now"></span><span class="lh-caret">›</span></button>
@@ -7332,6 +7332,7 @@ applyAvatarStyle()
     r.dispatchEvent(new Event('input', { bubbles: true })); paintHub()
   })
   $('lh-pal').addEventListener('click', () => { hub.hidden = true; $('palette-btn').click() })
+  $('lh-theme-pal').addEventListener('click', () => $('lh-pal').click())   // 1230 她在「主题」里一直点「下一个」找调色盘，这里也放一个门
   $('lh-decor').addEventListener('click', () => { hub.hidden = true; openFrame('/raven/decor.html', '装扮') })
 })()
 
