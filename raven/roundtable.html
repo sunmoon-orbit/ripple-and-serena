@@ -893,6 +893,20 @@ function kaomojiList() {
     .sort((a, b) => b[1] - a[1] || a[2] - b[2])
     .map(row => row[0])
 }
+// 1230（她：「我圆桌好像没有最新的那套图唉？」）：面板跟归巢读同一本总账，她新传的、藏起来的、删掉的都跟着变。
+// 上面写死的 ROUND_STICKERS 只在读不到总账时兜底。
+let stickerItems = ROUND_STICKERS.map(file => ({ file, name: '' }))
+let stickerItemsKey = ''
+function refreshStickerItems() {
+  return fetch('/raven/stickers/index.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    const items = (Array.isArray(d?.stickers) ? d.stickers : []).filter(x => x && !x.hid && /^[\w.-]+$/.test(String(x.file || '')))
+    const key = items.map(x => `${x.file}|${x.name || ''}`).join(';')
+    if (!items.length || key === stickerItemsKey) return
+    stickerItems = items; stickerItemsKey = key
+    if (!composerPicker.hidden && !composerPickerGrid.classList.contains('kao')) renderComposerPicker('sticker')
+  }).catch(() => {})
+}
+refreshStickerItems()
 function renderComposerPicker(tab) {
   const active = tab === 'kao' ? 'kao' : 'sticker'
   composerPickerGrid.textContent = ''
@@ -900,8 +914,8 @@ function renderComposerPicker(tab) {
   composerPicker.querySelectorAll('[data-picker-tab]').forEach(button => button.classList.toggle('on', button.dataset.pickerTab === active))
   try { localStorage.setItem(PICKER_TAB_KEY, active) } catch {}
   if (active === 'sticker') {
-    for (const name of ROUND_STICKERS) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'roundtable-sticker-opt'; button.title = name
+    for (const { file: name, name: label } of stickerItems) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'roundtable-sticker-opt'; button.title = label || name; button.setAttribute('aria-label', label || name)
       const image = document.createElement('img'); image.src = '/raven/stickers/' + name + (/^c-/.test(name) ? '?v=1001b' : ''); image.alt = ''; image.loading = 'lazy'
       button.append(image)
       button.onclick = () => { insertComposerText(`[sticker:${name}]`); closeComposerPicker() }
@@ -944,6 +958,7 @@ composerExtra.onclick = event => {
   const opening = composerPicker.hidden
   if (opening) renderComposerPicker(localStorage.getItem(PICKER_TAB_KEY) === 'kao' ? 'kao' : 'sticker')
   composerPicker.hidden = !opening
+  if (opening) refreshStickerItems()
   composerExtra.setAttribute('aria-expanded', opening ? 'true' : 'false')
 }
 composerPicker.onclick = event => event.stopPropagation()
