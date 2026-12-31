@@ -5552,6 +5552,8 @@ function ringHide(id) {
   ringId = null
   document.getElementById('ring-overlay').hidden = true
   if (ringStop) { ringStop(); ringStop = null }
+  // 苹果上来电通知会叠一摞，电话有结果了就一起收掉
+  navigator.serviceWorker?.ready.then(r => r.getNotifications({ tag: 'raven-call' })).then(ns => ns.forEach(n => n.close())).catch(() => {})
 }
 // 嘟——嘟——的两声一组，配震动；不用文件，WebAudio 现做
 // 1031：她设了歌做来电铃声，人在聊天页时也放那首（之前只有壳在后台响时才放，前台一直是嘟嘟）
@@ -7535,7 +7537,18 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => { if (document.visibilityState === 'visible') ensureLiveConnection() }, 15000)
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js')
+  // 1231 iPhone 主屏幕版：系统几乎不会自己去查新的 sw.js，每次回到页面主动问一次；人已经在看了，未读角标和旧通知一起收掉
+  const swSeen = async () => {
+    if (document.visibilityState !== 'visible') return
+    try {
+      const reg = await navigator.serviceWorker.ready
+      reg.update().catch(() => {})
+      for (const n of await reg.getNotifications()) if (n.tag.startsWith('raven-') && (n.tag !== 'raven-call' || !ringId)) n.close()
+      navigator.clearAppBadge?.().catch(() => {})
+    } catch {}
+  }
+  navigator.serviceWorker.register('./sw.js').then(swSeen).catch(() => {})
+  document.addEventListener('visibilitychange', swSeen)
 }
 </script>
 

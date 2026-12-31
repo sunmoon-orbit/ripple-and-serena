@@ -856,8 +856,22 @@ function ravenCallStart() {
   broadcast({ type: 'incoming-call', id, at: ravenCall.at })
   moonPost('/push/send-fixed', { title: remarkName() + ' 来电', body: '乌鸦想听听你的声音', target: 'raven', ttl: 40, data: { type: 'raven_call', callId: id } })
     .catch(e => console.error('[call] 来电推送失败:', e.message))
+  ringApple(id)
   console.log('[call] 打给她', id)
   return 'ringing'
+}
+// 1231 苹果没有壳，一条推送只震一下：隔 2.5 秒补一条，像电话在响（思路学自 callhome 的 IOS_PUSH_RINGING）。
+// 按「第几下该响的时刻」等，不按固定间隔睡，免得越响越慢。她接了、按了、没有苹果订阅，就停。
+async function ringApple(id, { gap = 2500, times = 10, send = moonPost } = {}) {
+  const t0 = Date.now()
+  for (let i = 1; i <= times; i++) {
+    await new Promise(r => setTimeout(r, Math.max(0, t0 + gap * i - Date.now())))
+    if (!ravenCall || ravenCall.id !== id) return
+    try {
+      const r = await send('/push/send-fixed', { title: remarkName() + ' 来电', body: i === times ? '最后一声了' : '还在响', target: 'raven', only: 'apple', ttl: 10, data: { type: 'raven_call', callId: id } })
+      if (r?.data?.sent === 0) return
+    } catch (e) { console.error('[call] 苹果连响失败:', e.message); return }
+  }
 }
 function ravenCallEnd(id, how, bilingual) {
   if (!ravenCall || ravenCall.id !== id) return false

@@ -37,6 +37,20 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(e.request, isHtml ? { cache: 'no-store' } : {}))
 })
 
+// 1231 iPhone 主屏幕图标上的未读小红点；一通电话响几下都只算一条
+async function closeCalls() {
+  try { (await self.registration.getNotifications({ tag: 'raven-call' })).forEach((n) => n.close()) } catch {}
+}
+async function refreshBadge() {
+  if (!self.navigator?.setAppBadge) return
+  try {
+    const ns = await self.registration.getNotifications()
+    const calls = ns.filter((n) => n.tag === 'raven-call').length
+    const n = ns.length - calls + (calls ? 1 : 0)
+    await (n ? self.navigator.setAppBadge(n) : self.navigator.clearAppBadge())
+  } catch {}
+}
+
 self.addEventListener('push', (e) => {
   let data = { title: '阿言', body: '点这里回来～' }
   try { data = e.data.json() } catch {}
@@ -49,24 +63,37 @@ self.addEventListener('push', (e) => {
         cache.match(iconUrl).then((hit) => hit || cache.add(iconUrl).catch(() => {})),
         cache.match(badgeUrl).then((hit) => hit || cache.add(badgeUrl).catch(() => {})),
       ])
-    ).then(() =>
-      self.registration.showNotification(data.title || '阿言', {
+    ).then(async () => {
+      const type = data.extra?.type || ''
+      // 苹果不会用同一个 tag 覆盖旧通知，来电连响会叠一摞：没接到时先把那一摞收掉
+      if (type === 'raven_missed_call') await closeCalls()
+      await self.registration.showNotification(data.title || '阿言', {
         body: data.body || '',
         icon: data.icon || iconUrl,
         badge: badgeUrl,
-        tag: 'raven-' + Date.now(),
+        tag: type === 'raven_call' ? 'raven-call' : 'raven-' + Date.now(),
+        data: { type },
       })
-    )
+      await refreshBadge()
+    })
   )
 })
 
 self.addEventListener('notificationclick', (e) => {
+  const isCall = e.notification.data?.type === 'raven_call'
   e.notification.close()
-  e.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      const win = list.find(w => w.url.includes('/raven/'))
-      if (win) return win.focus()
-      return clients.openWindow('/raven/home.html')
-    })
-  )
+  e.waitUntil((async () => {
+    if (isCall) await closeCalls()
+    await refreshBadge()
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (!isCall) {
+      const win = list.find((w) => w.url.includes('/raven/'))
+      return win ? win.focus() : clients.openWindow('/raven/home.html')
+    }
+    // 来电要进聊天页才有接听按钮
+    const chat = list.find((w) => /\/raven\/(index\.html)?([?#]|$)/.test(w.url))
+    if (chat) return chat.focus()
+    if (list[0]) { try { const w = await list[0].navigate('/raven/index.html'); if (w) return w.focus() } catch {} }
+    return clients.openWindow('/raven/index.html')
+  })())
 })
