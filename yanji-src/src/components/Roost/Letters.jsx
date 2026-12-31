@@ -238,9 +238,11 @@ export default function Letters({ onClose, onCount }) {
   }
 
   async function removeSelected() {
+    const seq = openSeq.current
     try {
       await request(`/${selected.id}`, { method: 'DELETE' })
-      showToast('已删除'); backToList(); load()
+      showToast('已删除'); load()
+      if (seq === openSeq.current) backToList()
     } catch { showToast('没删掉，网络不太好', 'error') }
   }
 
@@ -285,11 +287,13 @@ export default function Letters({ onClose, onCount }) {
 
   async function submitAnno() {
     if (!pending || !selected) return
+    const seq = openSeq.current
     try {
       const created = await createLetterAnnotation(moonCfg, selected.id, {
         start_off: pending.start, end_off: pending.end, quote: pending.quote.slice(0, 200),
         author: annoAuthor, color: annoColor, note: annoNote.trim(),
       })
+      if (seq !== openSeq.current) return   // 等的时候已经翻到别的信了
       setAnnos((prev) => [...prev, created].sort((a, b) => a.start_off - b.start_off))
       resetAnno(); setAnnoColor('yellow')
       window.getSelection()?.removeAllRanges()
@@ -351,7 +355,11 @@ export default function Letters({ onClose, onCount }) {
               {status === 'error' && <button type="button" className="lt-link" onClick={() => { setStatus('loading'); load() }}>再试一次</button>}
             </div>}
           </main>
-          <button type="button" className="lt-write" onClick={() => { setCompose({ ...emptyCompose, category: cat === 'love' ? 'love' : 'penpal' }); setView('compose') }}>
+          <button type="button" className="lt-write" onClick={() => {
+            // 写到一半退出去看信，回来稿子还在
+            if (!compose.body.trim() && !compose.title.trim()) setCompose({ ...emptyCompose, category: cat === 'love' ? 'love' : 'penpal' })
+            setView('compose')
+          }}>
             <Svg size={20}><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19zM14.5 5.5l4 4" /></Svg>写一封
           </button>
         </>}
