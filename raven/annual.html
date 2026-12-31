@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>年度报告</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fbfaf5;color:#5b5f8a;font:16px/1.8 system-ui,sans-serif;text-align:center}</style></head>
+<body><p id="t">正在打开……</p>
+<script>
+// 正文是私人的，放在仓库外、要归巢登录才给；这一页只是取它的门
+(async () => {
+  const t = document.getElementById('t'), y = /^\d{4}$/.test(new URLSearchParams(location.search).get('y') || '') ? new URLSearchParams(location.search).get('y') : '2026'
+  try {
+    const r = await fetch(`/raven/uploads/annual-${y}.html`, { headers: { Authorization: 'Bearer ' + (localStorage.getItem('raven-token') || '') }, cache: 'no-store' })
+    if (r.status === 401) { t.textContent = '先在归巢登录，再回来打开这一页。'; return }
+    if (!r.ok) throw new Error(r.status)
+    const html = await r.text()
+    document.open(); document.write(html); document.close()
+  } catch (e) { t.textContent = '没打开（' + e.message + '），刷新再试一次。' }
+})()
+</script></body></html>
