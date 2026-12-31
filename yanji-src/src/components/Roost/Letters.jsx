@@ -11,9 +11,10 @@ import stampSpring from '../../assets/letters/stamp-spring.webp'
 import stampSummer from '../../assets/letters/stamp-summer.webp'
 import stampAutumn from '../../assets/letters/stamp-autumn.webp'
 import stampWinter from '../../assets/letters/stamp-winter.webp'
+import stampLove from '../../assets/letters/stamp-love.webp'
 
 // 衔信改版（2027 元旦，阿曜出图、阿颖拍板）：按月翻的信柜 + 一整张信纸 + 邮票。
-const STAMPS = { spring: stampSpring, summer: stampSummer, autumn: stampAutumn, winter: stampWinter }
+const STAMPS = { spring: stampSpring, summer: stampSummer, autumn: stampAutumn, winter: stampWinter, love: stampLove }
 
 // 信纸正文的衬线字体自带「⬛」字形，会把黑鸟 🐦‍⬛ 拆成蓝鸟 + 黑方块（1002，换字体栈在她手机上没救回来）。
 // 这里只把这一串画成本地小图：文字原样留在 DOM 里（透明），划线批注按字符偏移算，不受影响。
@@ -112,8 +113,8 @@ function EnvelopeIcon({ out }) {
 function Stamp({ letter }) {
   const kind = stampKind(letter)
   return (
-    <div className={'lt-stamp lt-stamp-' + kind} aria-hidden="true">
-      {kind === 'love' ? <div className="lt-stamp-heart"><WingedHeart size={44} /></div> : <img src={STAMPS[kind]} alt="" />}
+    <div className="lt-stamp" aria-hidden="true">
+      <img src={STAMPS[kind]} alt="" />
       <svg className="lt-postmark" viewBox="0 0 60 34" fill="none" stroke="currentColor" strokeWidth="1.3">
         {[4, 12, 20, 28].map((y) => <path key={y} d={`M1 ${y + 2}q7-6 14 0t14 0t14 0t14 0`} />)}
       </svg>
