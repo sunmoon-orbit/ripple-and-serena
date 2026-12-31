@@ -1,50 +1,11 @@
-import PickerSelect from '../PickerSelect'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useStore } from '../../store'
-import { showToast } from '../Toast'
 import { createLullaby } from '../../audio/lullaby'
-import { fetchLetterAnnotations, createLetterAnnotation, deleteLetterAnnotation } from '../../api/moonMemory'
 import CoRead from './CoRead'
 import BookRead from './BookRead'
 import MemoryPeek from './MemoryPeek'
 import EventScrolls from './EventScrolls'
-
-// 信纸正文的衬线字体自带「⬛」字形，会把黑鸟 🐦‍⬛ 拆成蓝鸟 + 黑方块（1002，换字体栈在她手机上没救回来）。
-// 这里只把这一串画成本地小图：文字原样留在 DOM 里（透明），划线批注按字符偏移算，不受影响。
-const CROW_SEQ = '\u{1F426}\u200D\u2B1B'
-function withCrow(text) {
-  if (!text || !text.includes(CROW_SEQ)) return text
-  return text.split(CROW_SEQ).flatMap((part, i, all) => (
-    i < all.length - 1
-      ? [part, <span key={i} className="crow-inline" role="img" aria-label="乌鸦">{CROW_SEQ}</span>]
-      : [part]
-  ))
-}
-
-const ANNO_COLORS = [
-  { id: 'yellow', hex: '#f5d76e' },
-  { id: 'pink', hex: '#f0a6c0' },
-  { id: 'blue', hex: '#9ec5e8' },
-  { id: 'green', hex: '#a8d8b0' },
-]
-const ANNO_HEX = Object.fromEntries(ANNO_COLORS.map((c) => [c.id, c.hex]))
-
-function buildLetterSegments(content, annos) {
-  const points = new Set([0, content.length])
-  for (const a of annos) {
-    points.add(Math.max(0, Math.min(a.start_off, content.length)))
-    points.add(Math.max(0, Math.min(a.end_off, content.length)))
-  }
-  const sorted = [...points].sort((x, y) => x - y)
-  const segs = []
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const [s, e] = [sorted[i], sorted[i + 1]]
-    if (s >= e) continue
-    const covering = annos.filter((a) => a.start_off <= s && a.end_off >= e)
-    segs.push({ start: s, text: content.slice(s, e), annos: covering })
-  }
-  return segs
-}
+import Letters from './Letters'
 
 const DECK_LEN = 2   // 朋友圈 / 事件卷，见下面的滑动卡位
 
@@ -58,106 +19,12 @@ function getDays() {
   return Math.floor((Date.now() - START_DATE) / 86400000) + 1
 }
 
-// ── 衔信 ─────────────────────────────────────────────────────────────────────
-function useLetters(moonMemory) {
-  const [letters, setLetters] = useState([])
-  const [loading, setLoading] = useState(false)
-  const base = moonMemory?.apiUrl || 'https://memory.ravenlove.cc'
-
-  const load = useCallback(async () => {
-    if (!moonMemory?.apiToken) return
-    setLoading(true)
-    try {
-      const r = await fetch(`${base}/letters`, { headers: { Authorization: `Bearer ${moonMemory.apiToken}` } })
-      const data = await r.json()
-      setLetters(Array.isArray(data) ? data : [])
-    } catch { /* silent */ } finally { setLoading(false) }
-  }, [moonMemory])
-
-  const getOne = async (id) => {
-    const r = await fetch(`${base}/letters/${id}`, { headers: { Authorization: `Bearer ${moonMemory.apiToken}` } })
-    return r.json()
-  }
-
-  const add = async (payload) => {
-    if (!moonMemory?.apiToken) { showToast('未配置记忆库 Token', 'error'); return false }
-    try {
-      const r = await fetch(`${base}/letters`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${moonMemory.apiToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (r.ok) { await load(); return true }
-      showToast('保存失败', 'error'); return false
-    } catch { showToast('网络错误', 'error'); return false }
-  }
-
-  const remove = async (id) => {
-    try {
-      await fetch(`${base}/letters/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${moonMemory.apiToken}` } })
-      await load(); showToast('已删除')
-    } catch { showToast('网络错误', 'error') }
-  }
-
-  return { letters, loading, load, getOne, add, remove }
-}
-
-const LETTER_CATS = [['all', '全部'], ['love', '鸾笺'], ['penpal', '笔友']]
-const emptyCompose = { category: 'penpal', direction: 'in', sender: '', recipient: '', title: '', body: '', sent_at: '' }
-
-// 带翅膀的心 —— 鸾笺专属小图案
-function WingedHeart({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M32 22 C28 13 14 13 14 25 C14 37 32 50 32 50 C32 50 50 37 50 25 C50 13 36 13 32 22 Z" />
-      <path d="M14 27 C7 22 2 25 2 31 C6 28 9 29 12 32" />
-      <path d="M50 27 C57 22 62 25 62 31 C58 28 55 29 52 32" />
-    </svg>
-  )
-}
-
-// 素信封 —— 笔友类
-function EnvelopeMini({ size = 17 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="5" width="20" height="14" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-    </svg>
-  )
-}
-
-// 一对鸟脚印 —— 空状态点缀（呼应乌鸦）
-function BirdTracks() {
-  return (
-    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <g>
-        <path d="M16 22 L11 13" /><path d="M16 22 L16 11" /><path d="M16 22 L21 13" /><path d="M16 22 L16 29" />
-      </g>
-      <g opacity="0.6">
-        <path d="M32 34 L27 25" /><path d="M32 34 L32 23" /><path d="M32 34 L37 25" /><path d="M32 34 L32 41" />
-      </g>
-    </svg>
-  )
-}
-
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Roost() {
   const moonMemory = useStore(s => s.moonMemory)
-  const moonCfg = { baseUrl: (moonMemory?.baseUrl || moonMemory?.apiUrl || 'https://memory.ravenlove.cc').replace(/\/$/, ''), apiToken: moonMemory?.apiToken }
   const setActivePanel = useStore(s => s.setActivePanel)
-  const { letters, load: loadLetters, getOne: getLetter, add: addLetter, remove: removeLetter } = useLetters(moonMemory)
-
   const [modal, setModal] = useState(null)
-  const [selectedLetter, setSelectedLetter] = useState(null)
-  const [letterCat, setLetterCat] = useState('all')
-  const [compose, setCompose] = useState(emptyCompose)
-  // letter annotation state
-  const [letterAnnos, setLetterAnnos] = useState([])
-  const [letterPending, setLetterPending] = useState(null)
-  const [letterComposing, setLetterComposing] = useState(false)
-  const [letterAnnoColor, setLetterAnnoColor] = useState('yellow')
-  const [letterAnnoNote, setLetterAnnoNote] = useState('')
-  const [letterAnnoAuthor, setLetterAnnoAuthor] = useState('阿颖')
-  const letterTextRef = useRef(null)
+  const [letterCount, setLetterCount] = useState(0)
 
   const days = getDays()
 
@@ -221,73 +88,6 @@ export default function Roost() {
     deckAxis.current = null
     // deckDragged 故意不在这里清：click 事件排在 touchend 之后，清早了拖完会误开面板
   }
-
-  function openLetters() { setModal('letters'); loadLetters() }
-  async function openLetter(id) {
-    const full = await getLetter(id)
-    if (full && full.id) {
-      setSelectedLetter(full)
-      setModal('letter-detail')
-      setLetterPending(null); setLetterComposing(false); setLetterAnnoNote('')
-      try {
-        const annos = await fetchLetterAnnotations(moonCfg, id)
-        setLetterAnnos(Array.isArray(annos) ? annos : [])
-      } catch { setLetterAnnos([]) }
-    }
-  }
-  async function submitLetter() {
-    if (!compose.body.trim()) { showToast('信的内容不能为空', 'error'); return }
-    const ok = await addLetter({ ...compose, sent_at: compose.sent_at || null, source: 'manual' })
-    if (ok) { setCompose(emptyCompose); setModal('letters') }
-  }
-
-  useEffect(() => {
-    if (!selectedLetter) return
-    function onSelChange() {
-      if (letterComposing) return
-      const sel = window.getSelection()
-      const el = letterTextRef.current
-      if (!el || !sel || sel.rangeCount === 0 || sel.isCollapsed) return
-      const range = sel.getRangeAt(0)
-      if (!el.contains(range.commonAncestorContainer)) return
-      const pre = range.cloneRange()
-      pre.selectNodeContents(el)
-      pre.setEnd(range.startContainer, range.startOffset)
-      const start = pre.toString().length
-      const quote = range.toString()
-      if (!quote.trim()) return
-      setLetterPending({ start, end: start + quote.length, quote })
-    }
-    document.addEventListener('selectionchange', onSelChange)
-    return () => document.removeEventListener('selectionchange', onSelChange)
-  }, [selectedLetter, letterComposing])
-
-  async function submitLetterAnno() {
-    if (!letterPending || !selectedLetter) return
-    try {
-      const created = await createLetterAnnotation(moonCfg, selectedLetter.id, {
-        start_off: letterPending.start,
-        end_off: letterPending.end,
-        quote: letterPending.quote.slice(0, 200),
-        author: letterAnnoAuthor,
-        color: letterAnnoColor,
-        note: letterAnnoNote.trim(),
-      })
-      setLetterAnnos(prev => [...prev, created].sort((a, b) => a.start_off - b.start_off))
-      setLetterPending(null); setLetterComposing(false); setLetterAnnoNote(''); setLetterAnnoColor('yellow')
-      window.getSelection()?.removeAllRanges()
-      showToast('划下了这一句')
-    } catch { showToast('批注失败', 'error') }
-  }
-
-  async function removeLetterAnno(id) {
-    try {
-      await deleteLetterAnnotation(moonCfg, id)
-      setLetterAnnos(prev => prev.filter(a => a.id !== id))
-    } catch { showToast('删除失败', 'error') }
-  }
-
-  const visibleLetters = letterCat === 'all' ? letters : letters.filter(l => l.category === letterCat)
 
   return (
     <div
@@ -354,14 +154,14 @@ export default function Roost() {
           <div className="roost-mini-label">记忆整合</div>
           <div className="roost-mini-count">Dream</div>
         </div>
-        <div className="roost-card roost-mini-card" onClick={openLetters}>
+        <div className="roost-card roost-mini-card" onClick={() => setModal('letters')}>
           <div className="roost-mini-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
             </svg>
           </div>
           <div className="roost-mini-label">衔信</div>
-          <div className="roost-mini-count">{letters.length > 0 ? `${letters.length} 封` : '鸾笺 · 笔友'}</div>
+          <div className="roost-mini-count">{letterCount > 0 ? `${letterCount} 封` : '鸾笺 · 笔友'}</div>
         </div>
       </div>
 
@@ -423,188 +223,8 @@ export default function Roost() {
       {/* ── 书架 Modal ── */}
       {modal === 'bookread' && <BookRead onClose={() => setModal(null)} />}
 
-      {/* ── 衔信 列表 Modal ── */}
-      {modal === 'letters' && (
-        <div className="roost-overlay" onClick={() => setModal(null)}>
-          <div className="roost-modal roost-modal-tall" onClick={e => e.stopPropagation()}>
-            <div className="roost-modal-header">
-              <span>衔信</span>
-              <button className="roost-modal-close" onClick={() => setModal(null)}>✕</button>
-            </div>
-            <div className="roost-modal-body">
-              <div className="roost-letter-tabs">
-                {LETTER_CATS.map(([k, label]) => (
-                  <button key={k} className={'roost-letter-tab' + (letterCat === k ? ' active' : '')} onClick={() => setLetterCat(k)}>{label}</button>
-                ))}
-              </div>
-              <button className="roost-btn" style={{ width: '100%', marginBottom: 14 }}
-                onClick={() => { setCompose({ ...emptyCompose, category: letterCat === 'love' ? 'love' : 'penpal' }); setModal('letter-compose') }}>
-                ✎ 写一封
-              </button>
-              <div className="roost-letter-list">
-                {visibleLetters.map(l => (
-                  <div key={l.id} className={'roost-letter' + (l.category === 'love' ? ' love' : '')} onClick={() => openLetter(l.id)}>
-                    <div className="roost-letter-flap" />
-                    <div className="roost-letter-content">
-                      <div className="roost-letter-title">{l.title || '（无题）'}</div>
-                      <div className="roost-letter-meta">
-                        <span>{l.direction === 'out' ? `寄给 ${l.recipient || '…'}` : `来自 ${l.sender || '…'}`}</span>
-                        <span>{(l.sent_at || l.created_at || '').slice(0, 10)}</span>
-                      </div>
-                    </div>
-                    <span className={'roost-letter-stamp' + (l.category === 'love' ? ' love' : '')}>{l.category === 'love' ? <WingedHeart /> : <EnvelopeMini />}</span>
-                  </div>
-                ))}
-                {visibleLetters.length === 0 && (
-                  <div className="roost-letter-empty">
-                    <BirdTracks />
-                    <span>还没有信，写一封？</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── 衔信 写信 Modal ── */}
-      {modal === 'letter-compose' && (
-        <div className="roost-overlay" onClick={() => setModal('letters')}>
-          <div className="roost-modal roost-modal-tall" onClick={e => e.stopPropagation()}>
-            <div className="roost-modal-header">
-              <span>写一封信</span>
-              <button className="roost-modal-close" onClick={() => setModal('letters')}>✕</button>
-            </div>
-            <div className="roost-modal-body">
-              <div className="roost-letter-form-row">
-                <PickerSelect className="roost-letter-select" value={compose.category} onChange={e => setCompose({ ...compose, category: e.target.value })}>
-                  <option value="penpal">笔友往来</option>
-                  <option value="love">鸾笺（你和我）</option>
-                </PickerSelect>
-                <PickerSelect className="roost-letter-select" value={compose.direction} onChange={e => setCompose({ ...compose, direction: e.target.value })}>
-                  <option value="in">收到的</option>
-                  <option value="out">寄出的</option>
-                </PickerSelect>
-              </div>
-              <div className="roost-letter-form-row">
-                <input className="roost-letter-input" placeholder={compose.direction === 'out' ? '寄给谁' : '来自谁'}
-                  value={compose.direction === 'out' ? compose.recipient : compose.sender}
-                  onChange={e => setCompose(compose.direction === 'out' ? { ...compose, recipient: e.target.value } : { ...compose, sender: e.target.value })} />
-                <input className="roost-letter-input" type="date" value={compose.sent_at} onChange={e => setCompose({ ...compose, sent_at: e.target.value })} />
-              </div>
-              <input className="roost-letter-input" style={{ width: '100%', marginBottom: 10 }} placeholder="标题"
-                value={compose.title} onChange={e => setCompose({ ...compose, title: e.target.value })} />
-              <textarea className="roost-note-input" rows={9} placeholder="亲爱的……" value={compose.body} onChange={e => setCompose({ ...compose, body: e.target.value })} />
-              <button className="roost-btn" style={{ width: '100%', marginTop: 6 }} onClick={submitLetter}>封缄寄出</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── 衔信 信纸 Modal（含划线批注） ── */}
-      {modal === 'letter-detail' && selectedLetter && (() => {
-        const segs = buildLetterSegments(selectedLetter.body || '', letterAnnos)
-        return (
-          <div className="roost-overlay" onClick={() => { setModal('letters'); setSelectedLetter(null); setLetterPending(null); setLetterComposing(false) }}>
-            <div className="roost-modal roost-modal-tall" onClick={e => e.stopPropagation()}>
-              <div className="roost-modal-header">
-                <span>{selectedLetter.title || '（无题）'}</span>
-                <button className="roost-modal-close" onClick={() => { setModal('letters'); setSelectedLetter(null); setLetterPending(null); setLetterComposing(false) }}>✕</button>
-              </div>
-              <div className="roost-modal-body">
-                <div className={'roost-letter-paper' + (selectedLetter.category === 'love' ? ' love' : '')}>
-                  {selectedLetter.category === 'love' && (
-                    <div className="roost-letter-deco" aria-hidden="true"><WingedHeart size={56} /></div>
-                  )}
-                  <div className="roost-letter-paper-head">
-                    <span>{selectedLetter.direction === 'out' ? `致 ${selectedLetter.recipient || ''}` : `${selectedLetter.sender || ''} 寄`}</span>
-                    <span>{(selectedLetter.sent_at || selectedLetter.created_at || '').slice(0, 10)}</span>
-                  </div>
-                  <div className="roost-letter-paper-body" ref={letterTextRef}>
-                    {segs.map((s) =>
-                      s.annos.length ? (
-                        <mark
-                          key={s.start}
-                          className="bookread-mark"
-                          style={{ backgroundColor: (ANNO_HEX[s.annos[0].color] || '#f5d76e') + '66', borderBottom: `2px solid ${ANNO_HEX[s.annos[0].color] || '#f5d76e'}` }}
-                        >{withCrow(s.text)}</mark>
-                      ) : (
-                        <span key={s.start}>{withCrow(s.text)}</span>
-                      )
-                    )}
-                  </div>
-                  <div className="bookread-foot">
-                    <span className="bookread-foot-hint">长按选中一句话，就能划线批注</span>
-                  </div>
-                </div>
-                {letterAnnos.length > 0 && (
-                  <div className="bookread-anno-list">
-                    <div className="roost-card-label" style={{ marginBottom: 8 }}>划线与批注</div>
-                    {letterAnnos.map((a) => (
-                      <div
-                        key={a.id}
-                        className="bookread-anno-card"
-                        style={{ borderLeftColor: ANNO_HEX[a.color] || '#f5d76e' }}
-                      >
-                        <div className="bookread-anno-quote">{a.quote}</div>
-                        <div className="bookread-anno-row">
-                          <span className="coread-anno-author">{a.author}</span>
-                          <span className="coread-anno-note">{a.note || '（划线）'}</span>
-                          <button className="coread-anno-del" onClick={() => removeLetterAnno(a.id)}>✕</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <button className="roost-btn roost-btn-danger" style={{ marginTop: 14 }}
-                  onClick={async () => { await removeLetter(selectedLetter.id); setModal('letters'); setSelectedLetter(null) }}>
-                  删除这封
-                </button>
-              </div>
-
-              {letterPending && !letterComposing && (
-                <div className="bookread-pending" onClick={(e) => e.stopPropagation()}>
-                  <span className="bookread-pending-quote">{letterPending.quote.length > 24 ? letterPending.quote.slice(0, 24) + '...' : letterPending.quote}</span>
-                  <button className="roost-btn roost-btn-sm" onClick={() => setLetterComposing(true)}>划线批注</button>
-                </div>
-              )}
-
-              {letterPending && letterComposing && (
-                <div className="coread-anno-compose" onClick={(e) => e.stopPropagation()}>
-                  <div className="bookread-anno-quote">{letterPending.quote.length > 60 ? letterPending.quote.slice(0, 60) + '...' : letterPending.quote}</div>
-                  <div className="coread-color-row">
-                    {ANNO_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        className={'coread-color-dot' + (letterAnnoColor === c.id ? ' active' : '')}
-                        style={{ background: c.hex }}
-                        onClick={() => setLetterAnnoColor(c.id)}
-                      />
-                    ))}
-                    <div className="bookread-author-toggle">
-                      {['阿颖', '涟言'].map((who) => (
-                        <button key={who} className={letterAnnoAuthor === who ? 'active' : ''} onClick={() => setLetterAnnoAuthor(who)}>{who}</button>
-                      ))}
-                    </div>
-                  </div>
-                  <textarea
-                    className="coread-anno-input"
-                    placeholder="写一句批注（留空＝纯划线）......"
-                    value={letterAnnoNote}
-                    onChange={(e) => setLetterAnnoNote(e.target.value)}
-                    rows={2}
-                    autoFocus
-                  />
-                  <div className="coread-anno-actions">
-                    <button className="roost-btn roost-btn-ghost roost-btn-sm" onClick={() => { setLetterPending(null); setLetterComposing(false); window.getSelection()?.removeAllRanges() }}>取消</button>
-                    <button className="roost-btn roost-btn-sm" onClick={submitLetterAnno}>留下</button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )
-      })()}
+      {/* ── 衔信（列表／信纸／写信，整页） ── */}
+      {modal === 'letters' && <Letters onClose={() => setModal(null)} onCount={setLetterCount} />}
     </div>
   )
 }

@@ -3648,106 +3648,146 @@ textarea.form-input { display: block; margin: 8px 16px 12px; }
 
 .roost-empty { font-size: 13px; color: var(--text-faint); text-align: center; padding: 20px 0; }
 
-/* ── 衔信 ── */
-.roost-letter-tabs {
-  display: flex; gap: 6px; background: var(--border);
-  border-radius: 10px; padding: 4px;
+/* 只在 emoji 码位上用彩色 emoji 字体：整套放最前面会把 0-9 和 * 也画成又宽又散的 */
+@font-face {
+  font-family: 'Yanji Letter Emoji';
+  src: local('Noto Color Emoji'), local('Apple Color Emoji'), local('Segoe UI Emoji');
+  unicode-range: U+200D, U+2600-27BF, U+2B1B-2B55, U+FE0F, U+1F000-1FAFF;
 }
-.roost-letter-tab {
-  flex: 1; padding: 7px 0; border: none; cursor: pointer;
-  border-radius: 7px; font-size: 13px; font-family: inherit;
-  background: transparent; color: var(--text-faint); font-weight: 400;
-  transition: all 0.18s;
+/* ── 衔信（2027 元旦改版：信柜＋信纸，整页）── */
+.lt-page {
+  --lt-paper: #fdf8f1; --lt-ink: #30241d; --lt-soft: #85705f; --lt-line: #dfd3c5;
+  --lt-red: #c14f2b; --lt-blue: #44749a; --lt-gold: #dda12c; --lt-rose: #c9647a; --lt-raise: #fffdf9;
+  --lt-serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", serif;
+  position: fixed; inset: 0; z-index: 3000; background: var(--lt-paper); color: var(--lt-ink);
+  font-family: var(--lt-serif); animation: ltIn 0.22s ease-out;
 }
-.roost-letter-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+.lt-page.lt-night {
+  --lt-paper: #211c18; --lt-ink: #eadfce; --lt-soft: #a89683; --lt-line: #40362e;
+  --lt-red: #d9734f; --lt-blue: #86aecb; --lt-gold: #e0b35a; --lt-rose: #dd8b9c; --lt-raise: #2c2520;
+}
+@keyframes ltIn { from { opacity: 0; transform: translateY(14px); } }
+.lt-inner {
+  position: relative; height: 100%; max-width: 620px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.lt-page button { font-family: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.lt-page button:focus-visible, .lt-page input:focus-visible, .lt-page textarea:focus-visible { outline: 2px solid var(--lt-red); outline-offset: 2px; }
+.lt-page :is(input, textarea) { font-family: inherit; color: var(--lt-ink); background: var(--lt-raise); border: 1px solid var(--lt-line); border-radius: 8px; box-sizing: border-box; }
+.lt-page ::placeholder { color: var(--lt-soft); opacity: 0.75; }
 
-.roost-letter-list { display: flex; flex-direction: column; gap: 10px; }
-.roost-letter {
-  position: relative; display: flex; align-items: center; gap: 12px;
-  padding: 14px 14px 14px 16px; cursor: pointer;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 10px; overflow: hidden;
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-.roost-letter:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
-.roost-letter::before {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-  background: var(--accent); opacity: 0.5;
-}
-.roost-letter.love::before { background: #e07a8c; opacity: 0.7; }
-.roost-letter-flap {
-  width: 26px; height: 20px; flex-shrink: 0;
-  border: 1.5px solid var(--accent); border-radius: 3px;
-  position: relative; opacity: 0.6;
-}
-.roost-letter-flap::after {
-  content: ''; position: absolute; inset: -1.5px;
-  border-top: 11px solid var(--accent); border-left: 13px solid transparent;
-  border-right: 13px solid transparent; opacity: 0.45;
-}
-.roost-letter.love .roost-letter-flap,
-.roost-letter.love .roost-letter-flap::after { border-color: #e07a8c; border-top-color: #e07a8c; }
-.roost-letter-content { flex: 1; min-width: 0; }
-.roost-letter-title {
-  font-size: 14px; font-weight: 600; color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.roost-letter-meta {
-  display: flex; justify-content: space-between; gap: 8px;
-  font-size: 11px; color: var(--text-faint); margin-top: 4px;
-}
-.roost-letter-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 40px 0; color: var(--text-faint);
-}
-.roost-letter-empty svg { color: var(--accent); opacity: 0.4; }
-.roost-letter-empty span { font-size: 13px; }
-.roost-letter-stamp { display: flex; align-items: center; color: var(--accent); opacity: 0.55; flex-shrink: 0; }
-.roost-letter-stamp.love { color: #e07a8c; opacity: 0.7; }
+.lt-head { position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 6px 22px; }
+.lt-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 25px; font-weight: 600; letter-spacing: 0.04em; }
+.lt-title img { height: 42px; width: auto; padding: 4px 6px; }
+.lt-icon-btn { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.lt-tabs { flex-shrink: 0; display: flex; align-items: center; margin: 0 22px; border-bottom: 1px solid var(--lt-line); }
+.lt-page .lt-tab { min-width: 68px; height: 46px; margin-bottom: -1px; font-size: 17px; color: var(--lt-soft); border-bottom: 3px solid transparent; }
+.lt-page .lt-tab.active { color: var(--lt-red); font-weight: 600; border-bottom-color: var(--lt-red); }
+.lt-search-btn { margin-left: auto; margin-right: -10px; }
+.lt-search { flex-shrink: 0; margin: 12px 22px 0; height: 42px; padding: 0 12px; font-size: 16px; }
+.lt-page .lt-with { flex-shrink: 0; align-self: flex-start; min-height: 36px; margin: 12px 22px 0; padding: 0 12px; font-size: 14px; color: var(--lt-red); border: 1px solid currentColor; border-radius: 18px; }
+.lt-with span { margin-left: 8px; }
 
-/* 写信表单 */
-.roost-letter-form-row { display: flex; gap: 8px; }
-.roost-letter-select, .roost-letter-input {
+.lt-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 22px 100px; }
+.lt-month { margin: 22px 0 6px; font-size: 17px; font-weight: 600; }
+.lt-page .lt-row { width: 100%; min-height: 66px; display: flex; align-items: center; gap: 14px; text-align: left; }
+.lt-row:active { opacity: 0.6; }
+.lt-env { position: relative; width: 40px; flex-shrink: 0; display: flex; justify-content: center; color: var(--lt-blue); }
+.lt-env.out { color: var(--lt-red); }
+.lt-env.love { color: var(--lt-rose); }
+.lt-new { position: absolute; right: -6px; top: -10px; font-style: normal; font-size: 15px; line-height: 1; color: var(--lt-gold); }
+.lt-row-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.lt-row-main b { font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-row-main small { font-size: 13px; color: var(--lt-soft); }
+.lt-row time { font-size: 14.5px; color: var(--lt-soft); font-variant-numeric: tabular-nums; }
+.lt-page .lt-write {
+  position: absolute; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); height: 50px; padding: 0 24px;
+  display: inline-flex; align-items: center; gap: 8px; border-radius: 25px; font-size: 17px;
+  background: #bd4d2a; color: #fff8ef; box-shadow: 0 4px 14px rgba(90, 40, 20, 0.22);
+}
+.lt-write:disabled { opacity: 0.6; }
+.lt-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 70px 0; font-size: 15px; color: var(--lt-soft); }
+.lt-empty img { width: 110px; }
+.lt-page .lt-link { min-height: 44px; color: var(--lt-red); text-decoration: underline; text-underline-offset: 4px; }
+
+/* 信纸 */
+.lt-head-sub { padding-left: 12px; }
+.lt-page .lt-back { height: 44px; padding-right: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 600; }
+.lt-head-tools { display: flex; }
+.lt-page .lt-aa { font-size: 18px; }
+.lt-menu { position: absolute; right: 16px; top: 56px; z-index: 2; background: var(--lt-raise); border: 1px solid var(--lt-line); border-radius: 10px; box-shadow: 0 6px 20px rgba(60, 40, 20, 0.16); }
+.lt-page .lt-menu button { min-height: 46px; padding: 0 20px; font-size: 15px; color: var(--lt-red); }
+.lt-paper { padding: 12px 26px 40px; }
+.lt-paper-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 30px; margin-bottom: 30px; }
+.lt-paper-head > div:first-child { flex: 1; min-width: 0; }
+.lt-paper-head h1 { margin: 6px 0 12px; font-size: 24px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
+.lt-paper-head p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--lt-soft); }
+.lt-stamp { position: relative; width: 78px; flex-shrink: 0; }
+.lt-stamp img { display: block; width: 100%; }
+.lt-stamp-heart { height: 88px; display: grid; place-items: center; color: var(--lt-rose); border: 1.5px dashed currentColor; border-radius: 4px; }
+.lt-postmark { position: absolute; left: -26px; bottom: 8px; width: 58px; color: var(--lt-red); opacity: 0.6; }
+.lt-night .lt-stamp img { filter: brightness(0.86); }
+/* 夜里乌鸦还是黑的：背后垫一轮月亮。提亮的话会变成一只白鸽 */
+.lt-night .lt-title img { background: radial-gradient(circle at 46% 50%, #efe2c2 0 18px, rgba(239, 226, 194, 0.2) 19px, transparent 27px); }
+.lt-night :is(.lt-feather, .lt-empty img) { filter: invert(0.6); }
+.lt-feather { display: block; width: 104px; margin: 40px auto 8px; }
+.lt-md { font-size: 0; }
+.lt-hint { margin: 26px 0 0; text-align: center; font-size: 12.5px; color: var(--lt-soft); }
+.lt-foot { flex-shrink: 0; display: flex; justify-content: space-between; padding: 4px 22px 10px; }
+.lt-page .lt-foot button { min-height: 46px; padding: 0 6px; display: inline-flex; align-items: center; gap: 8px; font-size: 15.5px; color: var(--lt-soft); }
+.lt-page .lt-foot button.on { color: var(--lt-red); }
+.lt-anno { padding: 4px 0 4px 14px; margin: 12px 0; border-left: 3px solid; font-size: 14px; line-height: 1.7; }
+.lt-anno q { color: var(--lt-soft); quotes: none; }
+.lt-anno p { margin: 2px 0 0; }
+.lt-anno p b { margin-right: 10px; font-weight: 600; color: var(--lt-red); }
+.lt-page .lt-anno button { float: right; width: 36px; height: 30px; color: var(--lt-soft); }
+.lt-pending { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--lt-raise); border-top: 1px solid var(--lt-line); font-size: 14px; }
+.lt-pending > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--lt-soft); }
+.lt-pending-form { display: block; }
+.lt-pending-form q { quotes: none; color: var(--lt-soft); }
+.lt-pending-form textarea { width: 100%; padding: 10px 12px; font-size: 16px; resize: none; }
+.lt-page .lt-solid { min-height: 40px; padding: 0 16px; border-radius: 20px; background: #bd4d2a; color: #fff8ef; }
+.lt-page .lt-ghost { min-height: 40px; padding: 0 14px; color: var(--lt-soft); }
+.lt-pending-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.lt-colors { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.lt-colors > button { width: 30px; height: 30px; border-radius: 50%; }
+.lt-colors > button.active { box-shadow: 0 0 0 2px var(--lt-raise), 0 0 0 4px var(--lt-ink); }
+.lt-colors span { margin-left: auto; }
+.lt-page .lt-who { min-height: 36px; padding: 0 10px; color: var(--lt-soft); }
+.lt-page .lt-who.active { color: var(--lt-red); font-weight: 600; }
+
+/* 写信 */
+.lt-form { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.lt-form-row { display: flex; gap: 10px; }
+.lt-form-row > * { flex: 1; min-width: 0; }
+.lt-page .lt-field { min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--lt-ink); background: var(--lt-raise); border: 1px solid var(--lt-line); border-radius: 8px; box-sizing: border-box; font-family: inherit; }
+.lt-form-title { width: 100%; flex-shrink: 0; }
+.lt-form-body { flex: 1; min-height: 220px; padding: 14px; font-size: 16.5px; line-height: 1.9; resize: none; }
+@media (max-width: 360px) { .lt-paper-head { gap: 26px; } .lt-stamp { width: 66px; } }
+@media (prefers-reduced-motion: reduce) { .lt-page { animation: none; } }
+
+/* 书架「加一本书」还在用这一格输入框 */
+.roost-letter-input {
   flex: 1; min-width: 0; box-sizing: border-box;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 8px; padding: 9px 11px; font-size: 14px;
   color: var(--text); font-family: inherit;
 }
 
-/* 信纸 */
-.roost-letter-paper {
-  position: relative; overflow: visible;
-  background: linear-gradient(var(--surface), var(--surface)) padding-box;
-  border: 1px solid var(--border); border-radius: 12px;
-  padding: 18px 18px 22px;
-  background-image: repeating-linear-gradient(transparent, transparent 27px, var(--border) 27px, var(--border) 28px);
-  background-position: 0 44px;
-}
-.roost-letter-paper.love { border-color: #e9b8c2; }
-.roost-letter-deco {
-  position: absolute; right: 16px; bottom: 14px;
-  width: 56px; height: 56px; color: #e07a8c;
-  opacity: 0.13; pointer-events: none;
-}
-.roost-letter-paper-head {
-  display: flex; justify-content: space-between; gap: 8px;
-  font-size: 12px; color: var(--text-faint);
-  padding-bottom: 12px; margin-bottom: 4px;
-  border-bottom: 1px dashed var(--border);
-}
 .crow-inline {
   display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em;
   overflow: hidden; color: transparent; line-height: 1;
   background: url('/crow-emoji.svg') center / contain no-repeat;
 }
 .roost-letter-paper-body {
-  font-size: 14.5px; color: var(--text); line-height: 28px;
+  font-size: 17px; color: var(--lt-ink); line-height: 1.95;
   white-space: pre-wrap; word-break: break-word;
   /* 信纸继承的颜文字补字字体会拆开 emoji ZWJ；这里让系统彩色 emoji 先接管。 */
-  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji",
+  font-family: 'Yanji Letter Emoji',
     'Yanji Kaomoji Marks', 'Yanji Kaomoji Canadian', 'Yanji Kaomoji Yi',
     'Yanji Kaomoji Tibetan', 'Yanji Kaomoji Bengali', 'Yanji Kaomoji Batak', 'Yanji Kaomoji Math',
-    system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", serif;
 }
 
 /* ── 游戏室 GamesRoom ── */
