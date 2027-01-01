@@ -123,7 +123,8 @@ class CrowOverlay private constructor(private val ctx: Context) {
             "startle" -> R.drawable.tuanzi_startle
             "write" -> R.drawable.tuanzi_write
             "listen" -> if (manual && wear != 0) wear else R.drawable.tuanzi_listen
-            "proud", "proudhat" -> if (manual && wear != 0) wear else R.drawable.tuanzi_tophat
+            "proudhat" -> if (manual && wear != 0) wear else R.drawable.tuanzi_duo   // 她点给我的歌：我们俩分一副耳机
+            "proud" -> if (manual && wear != 0) wear else R.drawable.tuanzi_tophat
             "tuck" -> if (wear == R.drawable.tuanzi_nightcap) wear else R.drawable.tuanzi_curl
             else -> if (wear != 0) wear else R.drawable.tuanzi_calm
         }
@@ -236,7 +237,10 @@ class CrowOverlay private constructor(private val ctx: Context) {
             state == "doze" && now - bgSince > 90 * 60_000L -> "tuck"
             else -> state
         }
-        iv.setImageBitmap(frame(sprite(pose)))
+        val id = sprite(pose)
+        val w = dp(if (id == R.drawable.tuanzi_duo) 105f else 84f).toInt()   // 合照画布是 5:4，格子跟着加宽，乌鸦才不会变小
+        iv.layoutParams?.let { if (it.width != w) { it.width = w; iv.layoutParams = it } }
+        iv.setImageBitmap(frame(id))
         txt?.let { it.text = lyric; it.visibility = if (lyric.isBlank()) View.GONE else View.VISIBLE }
         if (System.currentTimeMillis() < startleUntil) ui.postDelayed({ render() }, 650)
     }

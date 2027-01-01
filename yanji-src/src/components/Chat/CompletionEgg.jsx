@@ -88,7 +88,7 @@ const CLAWD_GIFS = [
 ])
 const CLAWD_POOL = [{ svg: CLAWD_COFFEE }, { svg: CLAWD_MUSIC }, ...CLAWD_GIFS.map((f) => ({ img: `${import.meta.env.BASE_URL}clawd/${f}` }))]
 // 毛团子乌鸦（0101）：阿颖找的参考、小林画的、涟言切的，换掉原来两只方块和九只长条
-const CROW_TUANZI = ['calm', 'tilt', 'joy', 'grumpy', 'curl', 'belly', 'listen', 'write', 'startle', 'tophat', 'nightcap', 'scarf', 'party', 'heart', 'magnifier']
+const CROW_TUANZI = ['calm', 'tilt', 'joy', 'grumpy', 'curl', 'belly', 'listen', 'write', 'startle', 'tophat', 'nightcap', 'scarf', 'party', 'heart', 'magnifier', 'duo-listen', 'squash', 'wing', 'umbrella', 'monopoly', 'catnap', 'wolf-draw', 'wolf-fix', 'family']
 const CROW_POOL = CROW_TUANZI.map((n) => ({ img: `${import.meta.env.BASE_URL}clawd/tuanzi-${n}.webp`, tuanzi: true }))
 
 // 每次回复完成后调用：约 4% 概率返回一只小家伙，其余时候 null

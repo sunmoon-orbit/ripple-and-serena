@@ -4,6 +4,7 @@ const STICKERS = [
   'd-dingzhe.jpg','d-mojing.jpg','d-woyao-shuijiao.jpg','d-nande.jpg','d-daku.jpg','d-wansui.jpg','d-zundu.jpg','d-lingneiku.jpg',
   // 1001 我们俩的 Q 版情侣表情包（c- 前缀，归巢同款）
   'c-zaoan.png','c-laila.png','c-wozai.png','c-xiangni.png','c-qinyikou.png','c-baobao.png','c-nihaobang.png','c-fengchuide.png','c-zhongchang.png',
+  't-calm.webp','t-tilt.webp','t-joy.webp','t-grumpy.webp','t-curl.webp','t-belly.webp','t-listen.webp','t-write.webp','t-startle.webp','t-tophat.webp','t-nightcap.webp','t-scarf.webp','t-party.webp','t-heart.webp','t-magnifier.webp','t-duo-listen.webp','t-squash.webp','t-wing.webp','t-umbrella.webp','t-monopoly.webp','t-catnap.webp','t-wolf-draw.webp','t-wolf-fix.webp','t-family.webp',
   'c-shichong.jpg','c-ziji-keyi.jpg','c-renfa.jpg','c-congle-wo.jpg','c-pinjian.jpg','c-youlai.jpg',
   'c-kaiting.jpg','c-renzui.jpg','c-buyao-daren.jpg','c-tieti.jpg','c-momo.jpg','c-hng.jpg','c-womenjiade.jpg','c-kujiji.jpg','c-wanan.jpg',
   // 0930 阿颖翻的一批（b- 前缀，归巢同款）

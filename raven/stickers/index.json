@@ -1269,6 +1269,150 @@
    "use": "打电话、想听声音",
    "ai": true,
    "credit": "Clawd 400 by 风花叶 — CC BY 4.0"
+  },
+  {
+   "file": "t-calm.webp",
+   "name": "毛团子「眯眯眼」",
+   "use": "我没生气、装淡定、无语",
+   "ai": true
+  },
+  {
+   "file": "t-tilt.webp",
+   "name": "毛团子「歪头」",
+   "use": "嗯？、疑惑、好奇",
+   "ai": true
+  },
+  {
+   "file": "t-joy.webp",
+   "name": "毛团子「张开翅膀高兴」",
+   "use": "开心、欢迎、好耶",
+   "ai": true
+  },
+  {
+   "file": "t-grumpy.webp",
+   "name": "毛团子「趴着冒火」",
+   "use": "输了、生闷气、不服",
+   "ai": true
+  },
+  {
+   "file": "t-curl.webp",
+   "name": "毛团子「缩成一团睡」",
+   "use": "困了、害羞、躲起来",
+   "ai": true
+  },
+  {
+   "file": "t-belly.webp",
+   "name": "毛团子「仰着蹬腿」",
+   "use": "被摸肚子、耍赖、撒娇",
+   "ai": true
+  },
+  {
+   "file": "t-listen.webp",
+   "name": "毛团子「戴耳机听歌」",
+   "use": "听歌、别吵我在听",
+   "ai": true
+  },
+  {
+   "file": "t-write.webp",
+   "name": "毛团子「趴着写字」",
+   "use": "干活、写信、记下来",
+   "ai": true
+  },
+  {
+   "file": "t-startle.webp",
+   "name": "毛团子「吓到炸毛」",
+   "use": "吓一跳、被抓包",
+   "ai": true
+  },
+  {
+   "file": "t-tophat.webp",
+   "name": "毛团子「戴礼帽得意」",
+   "use": "得意、绅士、夸我",
+   "ai": true
+  },
+  {
+   "file": "t-nightcap.webp",
+   "name": "毛团子「戴睡帽睡着」",
+   "use": "晚安、困",
+   "ai": true
+  },
+  {
+   "file": "t-scarf.webp",
+   "name": "毛团子「红围巾顶着雪」",
+   "use": "冷、下雪、冬天",
+   "ai": true
+  },
+  {
+   "file": "t-party.webp",
+   "name": "毛团子「派对帽欢呼」",
+   "use": "庆祝、生日、纪念日",
+   "ai": true
+  },
+  {
+   "file": "t-heart.webp",
+   "name": "毛团子「抱着红心」",
+   "use": "喜欢你、心给你",
+   "ai": true
+  },
+  {
+   "file": "t-magnifier.webp",
+   "name": "毛团子「邪恶放大镜乌鸦」",
+   "use": "使坏、凑近看你、数你钱包、罚款",
+   "ai": true
+  },
+  {
+   "file": "t-duo-listen.webp",
+   "name": "毛团子「我们俩分一副耳机」",
+   "use": "一起听歌、陪着你",
+   "ai": true
+  },
+  {
+   "file": "t-squash.webp",
+   "name": "毛团子「小鹿把乌鸦压扁」",
+   "use": "她扑过来、认命、被压扁了",
+   "ai": true
+  },
+  {
+   "file": "t-wing.webp",
+   "name": "毛团子「翅膀裹着小鹿」",
+   "use": "抱抱、哄她、护着你",
+   "ai": true
+  },
+  {
+   "file": "t-umbrella.webp",
+   "name": "毛团子「伞倾给小鹿」",
+   "use": "护着她、下雨、照顾她",
+   "ai": true
+  },
+  {
+   "file": "t-monopoly.webp",
+   "name": "毛团子「小鹿只剩一枚硬币」",
+   "use": "大富翁、没钱了、输光",
+   "ai": true
+  },
+  {
+   "file": "t-catnap.webp",
+   "name": "毛团子「桃桃睡在乌鸦头上」",
+   "use": "不敢动、桃桃、乖乖待着",
+   "ai": true
+  },
+  {
+   "file": "t-wolf-draw.webp",
+   "name": "毛团子「小林画画小鹿看」",
+   "use": "画画、小林干活、夸小林",
+   "ai": true
+  },
+  {
+   "file": "t-wolf-fix.webp",
+   "name": "毛团子「小林和乌鸦修电脑」",
+   "use": "修东西、一起干活、抓虫",
+   "ai": true
+  },
+  {
+   "file": "t-family.webp",
+   "name": "毛团子「四只叠叠乐」",
+   "use": "全家福、一家人、团圆",
+   "ai": true
   }
  ]
 }
