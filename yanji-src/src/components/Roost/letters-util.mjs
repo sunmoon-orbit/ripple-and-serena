@@ -57,3 +57,26 @@ export function searchLetters(list, q) {
     return words.every((w) => hay.includes(w))
   })
 }
+
+// 正文切段：批注的边、**加粗** 的边都是切点。每段带着自己的样子，
+// 这样只划中加粗的一半，星号也照样藏着。各段拼回去必须等于原文（批注偏移靠它）。
+export function letterSegments(content, annos = []) {
+  const len = content.length
+  const points = new Set([0, len])
+  const clamp = (n) => Math.max(0, Math.min(n, len))
+  for (const a of annos) { points.add(clamp(a.start_off)); points.add(clamp(a.end_off)) }
+  const bolds = [...content.matchAll(/\*\*[^*\n]+\*\*/g)].map((m) => [m.index, m.index + m[0].length])
+  for (const [s, e] of bolds) for (const p of [s, s + 2, e - 2, e]) points.add(p)
+  const sorted = [...points].sort((x, y) => x - y)
+  const segs = []
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const [start, end] = [sorted[i], sorted[i + 1]]
+    const b = bolds.find(([s, e]) => s <= start && end <= e)
+    segs.push({
+      start, text: content.slice(start, end),
+      annos: annos.filter((a) => a.start_off <= start && a.end_off >= end),
+      bold: !!b, mark: !!b && (end <= b[0] + 2 || start >= b[1] - 2),
+    })
+  }
+  return segs
+}

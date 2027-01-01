@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { showToast } from '../Toast'
 import { fetchLetterAnnotations, createLetterAnnotation, deleteLetterAnnotation } from '../../api/moonMemory'
 import { isFavorite, loadFavoriteKeys, setFavorite, subscribeFavorites } from '../../api/favorites'
-import { letterDate, groupByMonth, counterpart, whoLine, stampKind, searchLetters } from './letters-util.mjs'
+import { letterDate, groupByMonth, counterpart, whoLine, stampKind, searchLetters, letterSegments } from './letters-util.mjs'
 import crowLetter from '../../assets/letters/crow-letter.webp'
 import feather from '../../assets/letters/feather.webp'
 import stampSpring from '../../assets/letters/stamp-spring.webp'
@@ -29,10 +29,9 @@ function withCrow(text) {
 }
 
 // 有些信是带 markdown 加粗写的：星号藏起来、字加粗。星号仍留在 DOM 里，划线偏移不变。
-function letterText(text) {
-  return String(text).split(/(\*\*[^*\n]+\*\*)/).map((part, i) => (
-    i % 2 ? <b key={i}><i className="lt-md">**</i>{withCrow(part.slice(2, -2))}<i className="lt-md">**</i></b> : <span key={i}>{withCrow(part)}</span>
-  ))
+function letterText(s) {
+  if (s.mark) return <i className="lt-md">{s.text}</i>
+  return s.bold ? <b>{withCrow(s.text)}</b> : withCrow(s.text)
 }
 
 const ANNO_COLORS = [
@@ -43,23 +42,6 @@ const ANNO_COLORS = [
 ]
 const ANNO_HEX = Object.fromEntries(ANNO_COLORS.map((c) => [c.id, c.hex]))
 
-function buildLetterSegments(content, annos) {
-  const points = new Set([0, content.length])
-  for (const a of annos) {
-    points.add(Math.max(0, Math.min(a.start_off, content.length)))
-    points.add(Math.max(0, Math.min(a.end_off, content.length)))
-  }
-  const sorted = [...points].sort((x, y) => x - y)
-  const segs = []
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const [s, e] = [sorted[i], sorted[i + 1]]
-    if (s >= e) continue
-    const covering = annos.filter((a) => a.start_off <= s && a.end_off >= e)
-    segs.push({ start: s, text: content.slice(s, e), annos: covering })
-  }
-  return segs
-}
-
 const LETTER_CATS = [['all', '全部'], ['love', '鸾笺'], ['penpal', '笔友']]
 const emptyCompose = { category: 'penpal', direction: 'in', sender: '', recipient: '', title: '', body: '', sent_at: '' }
 const SIZES = [15.5, 17, 19]
@@ -67,6 +49,17 @@ const SEEN_KEY = 'yanji-letters-seen'
 
 const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || null } catch { return null } }
 const writeSeen = (v) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(v)) } catch { /* 存不下就算了 */ } }
+
+// 没寄出的稿子存在本机：关掉衔信、被系统杀了后台，回来都还在。寄出去才清掉
+const DRAFT_KEY = 'yanji-letters-draft'
+const hasDraft = (c) => !!(c.body.trim() || c.title.trim())
+const readDraft = () => {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY)) || {}
+    return Object.fromEntries(Object.entries(emptyCompose).map(([k, v]) => [k, typeof d[k] === 'string' ? d[k] : v]))
+  } catch { return emptyCompose }
+}
+const saveDraft = (c) => { try { if (hasDraft(c)) localStorage.setItem(DRAFT_KEY, JSON.stringify(c)); else localStorage.removeItem(DRAFT_KEY) } catch { /* 存不下就只留在页面里 */ } }
 
 // 主题里没有「夜间」这个开关，她自己调的底色也可能是深的：看实际底色有多暗
 function isDarkNow() {
@@ -137,7 +130,7 @@ export default function Letters({ onClose, onCount }) {
   const [query, setQuery] = useState('')
   const [withWho, setWithWho] = useState('')        // 「查看往来」：只看跟这一位的
   const [selected, setSelected] = useState(null)
-  const [compose, setCompose] = useState(emptyCompose)
+  const [compose, setCompose] = useState(readDraft)
   const [sending, setSending] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -187,6 +180,8 @@ export default function Letters({ onClose, onCount }) {
     if (token) loadFavoriteKeys({ baseUrl: base, apiToken: token, enabled: true })
     return subscribeFavorites(() => bumpFav((n) => n + 1))
   }, [base, token])
+
+  useEffect(() => { saveDraft(compose) }, [compose])
 
   // 从信纸回到列表，停在刚才翻到的地方
   useEffect(() => {
@@ -252,6 +247,7 @@ export default function Letters({ onClose, onCount }) {
     setSending(true)
     try {
       await request('', { method: 'POST', body: JSON.stringify({ ...compose, sent_at: compose.sent_at || null, source: 'manual' }) })
+      saveDraft(emptyCompose)   // 寄的时候已经关掉页面的话，setCompose 不会生效，这里直接清，免得下回再寄一遍
       setCompose(emptyCompose); setView('list'); load()
     } catch { showToast('没寄出去，信还在这儿', 'error') } finally { setSending(false) }
   }
@@ -357,7 +353,7 @@ export default function Letters({ onClose, onCount }) {
           </main>
           <button type="button" className="lt-write" onClick={() => {
             // 写到一半退出去看信，回来稿子还在
-            if (!compose.body.trim() && !compose.title.trim()) setCompose({ ...emptyCompose, category: cat === 'love' ? 'love' : 'penpal' })
+            if (!hasDraft(compose)) setCompose({ ...emptyCompose, category: cat === 'love' ? 'love' : 'penpal' })
             setView('compose')
           }}>
             <Svg size={20}><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19zM14.5 5.5l4 4" /></Svg>写一封
@@ -384,12 +380,12 @@ export default function Letters({ onClose, onCount }) {
               <Stamp letter={selected} />
             </div>
             <div className="roost-letter-paper-body" ref={textRef} style={{ fontSize: SIZES[sizeIdx] }}>
-              {buildLetterSegments(selected.body || '', annos).map((s) =>
+              {letterSegments(selected.body || '', annos).map((s) =>
                 s.annos.length ? (
                   <mark key={s.start} className="bookread-mark"
                     style={{ backgroundColor: (ANNO_HEX[s.annos[0].color] || '#f5d76e') + (night ? '40' : '66'), borderBottom: `2px solid ${ANNO_HEX[s.annos[0].color] || '#f5d76e'}` }}
-                  >{letterText(s.text)}</mark>
-                ) : <span key={s.start}>{letterText(s.text)}</span>)}
+                  >{letterText(s)}</mark>
+                ) : <span key={s.start}>{letterText(s)}</span>)}
             </div>
             <img className="lt-feather" src={feather} alt="" />
             {annos.length > 0 && <section className="lt-annos">

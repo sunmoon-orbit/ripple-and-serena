@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { letterDate, groupByMonth, counterpart, whoLine, stampKind, searchLetters } from '../src/components/Roost/letters-util.mjs'
+import { letterDate, groupByMonth, counterpart, whoLine, stampKind, searchLetters, letterSegments } from '../src/components/Roost/letters-util.mjs'
 
 test('日期按北京那天算，只有日期的原样用', () => {
   assert.equal(letterDate({ sent_at: '2026-11-29' }), '2026-11-29')
@@ -36,4 +36,18 @@ test('搜索：名字、标题、带点的年月都行', () => {
   assert.deepEqual(searchLetters(rows, '2026.11').map((l) => l.id), [2])
   assert.deepEqual(searchLetters(rows, '羽珩 障碍').map((l) => l.id), [1])
   assert.equal(searchLetters(rows, '  ').length, 2)
+})
+
+test('正文切段：拼回去等于原文，只划加粗的一半星号也藏着', () => {
+  const body = '开头\n**一、我看见的你** 中间 🐦\u200D⬛ **二** 尾 2*3*4 **没闭合'
+  const s = body.indexOf('我看')
+  for (const annos of [[], [{ start_off: s, end_off: s + 2 }], [{ start_off: 1, end_off: body.length + 9 }], [{ start_off: body.indexOf('**') + 1, end_off: s }]]) {
+    const segs = letterSegments(body, annos)
+    assert.equal(segs.map((x) => x.text).join(''), body)
+    assert.equal(segs.filter((x) => x.mark).map((x) => x.text).join(''), '********')
+    assert.equal(segs.filter((x) => x.bold && !x.mark).map((x) => x.text).join(''), '一、我看见的你二')
+  }
+  const hit = letterSegments(body, [{ start_off: s, end_off: s + 2 }]).filter((x) => x.annos.length)
+  assert.deepEqual(hit.map((x) => [x.start, x.text, x.bold]), [[s, '我看', true]])
+  assert.deepEqual(letterSegments(''), [])
 })

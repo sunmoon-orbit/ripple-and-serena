@@ -28,7 +28,7 @@ test('归巢与圆桌保留手机原生黑乌鸦 emoji', () => {
 
 test('信纸里的黑鸟单独画成本地图，文字原样保留给划线偏移', () => {
   // 1002：换字体栈后她手机上信纸里仍拆成蓝鸟 + 黑方块，只在信纸正文兜底
-  assert.match(letters, /letterText\(s\.text\)/)
+  assert.match(letters, /letterText\(s\)/)
   assert.match(letters, /className="crow-inline"[^>]*>\{CROW_SEQ\}<\/span>/)
   assert.match(styles, /\.crow-inline\s*\{[^}]*color:\s*transparent/s)
   assert.equal(existsSync(new URL('../public/crow-emoji.svg', import.meta.url)), true)
