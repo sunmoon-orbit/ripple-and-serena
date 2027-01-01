@@ -68,7 +68,7 @@ class AlarmActivity : AppCompatActivity() {
 
     private val anim = android.os.Handler(android.os.Looper.getMainLooper())
 
-    // 她给我设了头像就用头像（圆的，轻轻呼吸）；没设就是桌面那只像素乌鸦，打盹和惊醒来回切
+    // 她给我设了头像就用头像（圆的，轻轻呼吸）；没设就是桌面那只毛团子，打盹和惊醒来回切
     private fun face(size: Int): android.view.View {
         val iv = android.widget.ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(size, size).apply { bottomMargin = (18 * resources.displayMetrics.density).toInt() }
@@ -85,17 +85,11 @@ class AlarmActivity : AppCompatActivity() {
                 repeatMode = android.animation.ValueAnimator.REVERSE; start()
             }
         } else {
-            fun pix(name: String): android.graphics.drawable.BitmapDrawable {
-                val rows = CrowSprites.FRAMES["$name|none"] ?: CrowSprites.FRAMES.getValue("doze|none")   // 1021 换装后键名带了衣服
-                val b = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
-                rows.forEachIndexed { y, r -> r.forEachIndexed { x, c -> b.setPixel(x, y, CrowSprites.PAL[c] ?: 0) } }
-                return android.graphics.drawable.BitmapDrawable(resources, b).apply { paint.isFilterBitmap = false }
-            }
-            val frames = listOf(pix("doze"), pix("startle"))
+            val frames = listOf(R.drawable.tuanzi_curl, R.drawable.tuanzi_startle)
             var k = 0
             iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             val tick = object : Runnable {
-                override fun run() { iv.setImageDrawable(frames[k % 2]); k++; anim.postDelayed(this, if (k % 2 == 1) 700L else 450L) }
+                override fun run() { iv.setImageResource(frames[k % 2]); k++; anim.postDelayed(this, if (k % 2 == 1) 700L else 450L) }
             }
             tick.run()
         }

@@ -1364,6 +1364,10 @@
     animation: rv-egg-in 320ms cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 8px 18px rgba(0,0,0,.18)); }
   .rv-egg.is-gif { width: 92px; height: 92px; }
   .rv-egg img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .rv-egg.is-tuanzi { width: 100px; height: 100px; filter: none; }
+  .rv-egg.is-tuanzi img { image-rendering: auto; transform-origin: 50% 92%; animation: rv-tuanzi 2.2s ease-in-out infinite; }
+  @keyframes rv-tuanzi { 0%, 100% { transform: scale(1, 1) rotate(-1.5deg); } 50% { transform: scale(1.03, .96) rotate(1.5deg); } }
+  @media (prefers-reduced-motion: reduce) { .rv-egg.is-tuanzi img { animation: none; } }
   .rv-egg.out { animation: rv-egg-out 600ms ease-in forwards; }
   @keyframes rv-egg-in { from { opacity: 0; transform: translateY(20px) scale(.7); } }
   @keyframes rv-egg-out { to { opacity: 0; transform: translateY(8px) scale(.92); } }
@@ -3656,7 +3660,8 @@ function splitUserSegments(text) {
 // 完成彩蛋（1020 从言叽搬来）：我回话后偶尔右下角冒出一只像素小家伙，一半乌鸦一半 Clawd，点一下或八秒后消失。
 // 归巢这边我一句一条地发，按条算会太频繁：每条 2%，而且十分钟里最多冒一次。
 // Clawd 动图来自 clawds-new-clothes（CC BY-NC-SA 4.0，出处见 clawd/ATTRIBUTION.md）
-const EGG_CROWS = ['crow-heart.svg', 'crow-sleep.svg', 'crow-doze-nightcap.gif','crow-doze-scarf.gif','crow-listen-party.gif','crow-listen-scarf.gif','crow-proud-party.gif','crow-proud-scarf.gif','crow-startle-nightcap.gif','crow-startle-party.gif','crow-write-scarf.gif']  // 后面九只是乌鸦衣柜（1020，~/opt/pixel-crow/wardrobe.py）
+// 0101 毛团子：她找的参考、小林画的、我切的（~/opt/round-crow/cut.py）；原来两只方块＋九只长条不像同一只鸟，换成一套
+const EGG_CROWS = ['tuanzi-calm.webp', 'tuanzi-tilt.webp', 'tuanzi-joy.webp', 'tuanzi-grumpy.webp', 'tuanzi-curl.webp', 'tuanzi-belly.webp', 'tuanzi-listen.webp', 'tuanzi-write.webp', 'tuanzi-startle.webp', 'tuanzi-tophat.webp', 'tuanzi-nightcap.webp', 'tuanzi-scarf.webp', 'tuanzi-party.webp', 'tuanzi-heart.webp', 'tuanzi-magnifier.webp']
 const EGG_CLAWDS = ['clawd-coffee.svg', 'clawd-music.svg', 'clawd-waving.gif', 'clawd-heart-gift.gif', 'clawd-happy.gif', 'clawd-jumping.gif',
   'clawd-laughing.gif', 'clawd-typing.gif', 'clawd-delighted.gif', 'clawd-greeting.gif', 'clawd-blushing.gif', 'clawd-reading.gif',
   'clawd-stargazing.gif', 'nightcap-sleeping.gif', 'nightcap-yawning.gif', 'winter-fur-waving.gif', 'winter-fur-heart-gift.gif',
@@ -3683,7 +3688,7 @@ function maybeEgg(force = false) {
   const pool = mode === 'crow' ? EGG_CROWS : mode === 'clawd' ? EGG_CLAWDS : (Math.random() < 0.5 ? EGG_CROWS : EGG_CLAWDS)
   const f = pool[Math.floor(Math.random() * pool.length)]
   const el = document.createElement('div')
-  el.className = 'rv-egg' + (f.endsWith('.gif') ? ' is-gif' : '')
+  el.className = 'rv-egg' + (f.endsWith('.gif') ? ' is-gif' : f.endsWith('.webp') ? ' is-tuanzi' : '')
   // ?v= 换图时加一：Cloudflare 对图片缓存七天还标了 immutable，不改地址手机上永远是旧的（1020 修断开的乌鸦时撞上）
   const img = document.createElement('img'); img.src = 'clawd/' + f + '?v=2'; img.alt = ''
   el.appendChild(img)

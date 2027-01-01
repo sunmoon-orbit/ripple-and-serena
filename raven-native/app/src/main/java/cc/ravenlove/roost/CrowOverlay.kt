@@ -54,7 +54,7 @@ class CrowOverlay private constructor(private val ctx: Context) {
     private var state = "doze"
     private var lyric = ""
     private var startleUntil = 0L
-    private val cache = HashMap<String, Bitmap>()
+    private val cache = HashMap<Int, Bitmap>()
     private var bob = false
     private var hopUntil = 0L
     private var bgSince = System.currentTimeMillis()
@@ -114,11 +114,19 @@ class CrowOverlay private constructor(private val ctx: Context) {
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
 
-    private fun frame(name: String): Bitmap = cache.getOrPut(name) {
-        val rows = CrowSprites.FRAMES[name] ?: CrowSprites.FRAMES[name.substringBefore('|') + "|none"] ?: CrowSprites.FRAMES.getValue("doze|none")
-        val bm = Bitmap.createBitmap(rows[0].length, rows.size, Bitmap.Config.ARGB_8888)
-        rows.forEachIndexed { y, r -> r.forEachIndexed { x, c -> bm.setPixel(x, y, CrowSprites.PAL[c] ?: 0) } }
-        bm
+    // 0101 毛团子：阿颖找的参考、小林画的、涟言切的（~/opt/round-crow），换掉像素乌鸦。每张图是一个姿势或一件衣服，不再叠着画
+    private fun frame(id: Int): Bitmap = cache.getOrPut(id) { android.graphics.BitmapFactory.decodeResource(ctx.resources, id) }
+    private fun sprite(pose: String): Int {
+        val wear = when (outfit()) { "nightcap" -> R.drawable.tuanzi_nightcap; "scarf" -> R.drawable.tuanzi_scarf; "party" -> R.drawable.tuanzi_party; else -> 0 }
+        val manual = (prefs.getString("outfit", "auto") ?: "auto") != "auto"   // 她长按亲手挑的，听歌时也穿着
+        return when (pose) {
+            "startle" -> R.drawable.tuanzi_startle
+            "write" -> R.drawable.tuanzi_write
+            "listen" -> if (manual && wear != 0) wear else R.drawable.tuanzi_listen
+            "proud", "proudhat" -> if (manual && wear != 0) wear else R.drawable.tuanzi_tophat
+            "tuck" -> if (wear == R.drawable.tuanzi_nightcap) wear else R.drawable.tuanzi_curl
+            else -> if (wear != 0) wear else R.drawable.tuanzi_calm
+        }
     }
 
     private fun refresh() {
@@ -130,11 +138,10 @@ class CrowOverlay private constructor(private val ctx: Context) {
     @SuppressLint("ClickableViewAccessibility")
     private fun attach() {
         val iv = ImageView(ctx).apply {
-            val s = dp(64f).toInt()
+            val s = dp(84f).toInt()   // 毛团子四周留了白，84dp 里身子大约 58dp
             layoutParams = LinearLayout.LayoutParams(s, s)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        // 像素图放大时不要糊：关掉 bitmap 过滤
         // 歌词是乌鸦说的话（1015 第二版，她嫌灰玻璃板和乌鸦像两个不认识的东西）：奶白气泡、细黑边、左边小尖角指着嘴
         val tv = TextView(ctx).apply {
             setTextColor(0xFF2A2730.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -143,7 +150,7 @@ class CrowOverlay private constructor(private val ctx: Context) {
             background = BubbleDrawable(dp(1.5f), dp(7f), dp(12f))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 // 贴近嘴边、顶着行首放（1015 第三版）：原来居中＋bottomMargin，两行歌词时 LinearLayout 算出负的 top，气泡头被砍掉一截
-                marginStart = -dp(6f).toInt(); gravity = Gravity.TOP
+                marginStart = -dp(12f).toInt(); topMargin = dp(10f).toInt(); gravity = Gravity.TOP
             }
         }
         val ll = LinearLayout(ctx).apply {
@@ -229,8 +236,7 @@ class CrowOverlay private constructor(private val ctx: Context) {
             state == "doze" && now - bgSince > 90 * 60_000L -> "tuck"
             else -> state
         }
-        val d = android.graphics.drawable.BitmapDrawable(ctx.resources, frame(pose + "|" + outfit())).apply { paint.isFilterBitmap = false }
-        iv.setImageDrawable(d)
+        iv.setImageBitmap(frame(sprite(pose)))
         txt?.let { it.text = lyric; it.visibility = if (lyric.isBlank()) View.GONE else View.VISIBLE }
         if (System.currentTimeMillis() < startleUntil) ui.postDelayed({ render() }, 650)
     }

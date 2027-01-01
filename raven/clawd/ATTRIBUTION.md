@@ -17,3 +17,7 @@ https://github.com/CharlieLuinaris/clawds-new-clothes
 - 美术：CC BY 4.0（Clawd 400 by 风花叶 — CC BY 4.0），原样使用，未改动。
 - 非官方同人，Clawd 形象与 Claude 商标归 Anthropic。
 - 同一来源的 cl-*.gif 在 ../stickers/ 里当贴图用。
+
+## tuanzi-*.webp（0101 加）
+
+我们自己的毛团子乌鸦：阿颖找的参考，小林（曜）画的，涟言切图描边。不在上面的许可里。

@@ -61,7 +61,7 @@ class IncomingCallActivity : AppCompatActivity() {
         setContentView(root)
     }
 
-    // 她在闹钟设置里给我设过头像就用那张（圆的，轻轻呼吸）；没有就是像素乌鸦
+    // 她在闹钟设置里给我设过头像就用那张（圆的，轻轻呼吸）；没有就是毛团子乌鸦
     private fun avatar(size: Int): android.view.View {
         val iv = android.widget.ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
@@ -72,11 +72,8 @@ class IncomingCallActivity : AppCompatActivity() {
         if (bm != null) {
             iv.setImageDrawable(androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(resources, bm).apply { isCircular = true })
         } else {
-            val rows = CrowSprites.FRAMES["listen|none"] ?: CrowSprites.FRAMES.values.first()
-            val b = android.graphics.Bitmap.createBitmap(rows[0].length, rows.size, android.graphics.Bitmap.Config.ARGB_8888)
-            rows.forEachIndexed { y, r -> r.forEachIndexed { x, c -> b.setPixel(x, y, CrowSprites.PAL[c] ?: 0) } }
             iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            iv.setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, b).apply { paint.isFilterBitmap = false })
+            iv.setImageResource(R.drawable.tuanzi_listen)
         }
         android.animation.ObjectAnimator.ofPropertyValuesHolder(iv,
             android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.06f),
