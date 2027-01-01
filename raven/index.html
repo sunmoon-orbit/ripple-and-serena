@@ -2374,12 +2374,12 @@ function rvNativeSync() {
   rvCrowSync()
 }
 // 桌面小乌鸦（1015，壳第 11 版起）：归巢退到后台时屏幕边上那只像素乌鸦。
-// 我在回她 → 低头写字；在放歌 → 听歌晃脑袋；放的是她点给我的歌 → 戴礼帽昂首；都没有 → 打盹。旧壳没有 crowState 就什么都不做
+// 我在回她 → 低头写字；在放歌 → 听歌晃脑袋；放的是我们点给对方的歌（0101 起两边都算，原来只算她点的）→ 两只分一副耳机；都没有 → 打盹。旧壳没有 crowState 就什么都不做
 const rvCrow = { st: '', line: null, hers: null }
 function rvIsHers(t) {
   if (!rvCrow.hers) {
     rvCrow.hers = new Set()
-    mApi('/picks?by=' + encodeURIComponent('阿颖')).then(l => { (l || []).forEach(p => rvCrow.hers.add(p.name)); rvCrowSync() }).catch(() => {})
+    mApi('/picks?by=all').then(l => { (l || []).forEach(p => rvCrow.hers.add(p.name)); rvCrowSync() }).catch(() => {})
   }
   return !!(t && rvCrow.hers.has(t.name))
 }
