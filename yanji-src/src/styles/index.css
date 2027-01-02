@@ -3942,7 +3942,7 @@ textarea.form-input { display: block; margin: 8px 16px 12px; }
 .coread-remove-btn:disabled,
 .coread-restore-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 
-.coread-back { background: none; border: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 0; }
+.coread-back { white-space: nowrap; flex-shrink: 0; background: none; border: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 0; }
 .coread-reader-title { font-size: 14px; font-weight: 500; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coread-stream { display: flex; flex-direction: column; gap: 14px; }
 .coread-msg { display: flex; flex-direction: column; gap: 4px; max-width: 88%; }

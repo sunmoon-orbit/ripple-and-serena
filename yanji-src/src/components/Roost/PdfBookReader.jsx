@@ -86,7 +86,7 @@ export default function PdfBookReader({ book, cfg, onBack, onClose }) {
     wrapRef.current?.scrollTo?.({ top: 0 })
   }
 
-  const volumeKeys = useVolumePaging(!!pdf && !chatOpen, turn)
+  useVolumePaging(!!pdf && !chatOpen, turn)
 
   // 送给我的那张图：另画一份，宽 1100 像素左右，够看清小字又不太大
   async function pageImage() {
@@ -144,11 +144,6 @@ export default function PdfBookReader({ book, cfg, onBack, onClose }) {
           <button className="coread-back" onClick={onBack}>‹ 书架</button>
           <span className="coread-reader-title">{book.title}</span>
           <div className="bookread-header-actions">
-            {volumeKeys.supported && (
-              <button className="bookread-mode-toggle" onClick={volumeKeys.toggle} aria-pressed={volumeKeys.on} title="音量减下一页，音量加上一页" style={volumeKeys.on ? undefined : { opacity: 0.45 }}>
-                音量键
-              </button>
-            )}
             {pdf && <button className="bookread-mode-toggle" onClick={() => setZoom((z) => (z === 1 ? 1.6 : z === 1.6 ? 2.2 : 1))} title="放大">{zoom === 1 ? '放大' : `${zoom}×`}</button>}
             <button className="roost-modal-close" onClick={onClose}>✕</button>
           </div>
