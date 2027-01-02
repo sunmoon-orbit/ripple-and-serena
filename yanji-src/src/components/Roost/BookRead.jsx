@@ -11,6 +11,7 @@ import {
 import { readBookFile, splitChapters, pairBooks, guessOffset, paragraphEnds, previewPairs } from '../../utils/bookImport'
 import { savePdfBlob, deletePdfBlob, openPdf } from '../../utils/pdfBooks'
 import PdfBookReader from './PdfBookReader'
+import { useVolumePaging } from '../../utils/useVolumePaging'
 import { sendMessage } from '../../api/llm'
 import { useThemedConfirm } from '../ThemedConfirmDialog'
 import { downloadBlob } from '../../utils/download'
@@ -555,6 +556,13 @@ export default function BookRead({ onClose }) {
     setPageIndex(next)
     rememberPage(next)
   }
+
+  // 音量键：翻页模式翻一页，滚动模式滚大半屏。写批注、聊天、看目录时不接管
+  const volumeKeys = useVolumePaging(!!active && !!chapter && !pdfBook && !pending && !composing && !chatOpen && !tocOpen, (direction) => {
+    if (readingMode === 'page') { turnPage(direction); return }
+    const el = bodyRef.current
+    el?.scrollBy({ top: direction * el.clientHeight * 0.85, behavior: 'smooth' })
+  })
 
   function switchReadingMode() {
     const next = readingMode === 'page' ? 'scroll' : 'page'
@@ -1492,6 +1500,11 @@ export default function BookRead({ onClose }) {
                 try { localStorage.setItem('bookread-lang', next) } catch { /* 记不住就每次双语 */ }
               }} title="中英对照 / 只中文 / 只英文">
                 {{ both: '中英', zh: '中', en: 'EN' }[langMode] || '中英'}
+              </button>
+            )}
+            {volumeKeys.supported && (
+              <button className="bookread-mode-toggle" onClick={volumeKeys.toggle} aria-pressed={volumeKeys.on} title="音量减下一页，音量加上一页" style={volumeKeys.on ? undefined : { opacity: 0.45 }}>
+                音量键
               </button>
             )}
             <button className="bookread-mode-toggle" onClick={switchReadingMode} title="切换阅读模式">

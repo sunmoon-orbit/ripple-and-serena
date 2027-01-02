@@ -24,6 +24,12 @@ class WebBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun getPlatform(): String = "android-native"
 
+    // 书开着时页面来借音量键，合上书就还（音量减＝下一页，音量加＝上一页）
+    @JavascriptInterface
+    fun setVolumePaging(enabled: Boolean) {
+        activity.volumePaging = enabled
+    }
+
     // FCM token：MainActivity 启动时异步拉取存 prefs，前端订阅推送时读这里。
     // 空串=还没拿到（Google Play 服务不可达/还在路上），前端可稍后重试。
     @JavascriptInterface

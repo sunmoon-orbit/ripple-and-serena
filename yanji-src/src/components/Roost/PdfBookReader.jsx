@@ -4,6 +4,7 @@ import { showToast } from '../Toast'
 import { fetchBookChat, createBookChatMessage } from '../../api/moonMemory'
 import { sendMessage } from '../../api/llm'
 import { loadPdfBlob, savePdfBlob, openPdf } from '../../utils/pdfBooks'
+import { useVolumePaging } from '../../utils/useVolumePaging'
 
 // 原样 PDF（1023 她要的）：图文教程照原样一页页翻；看不懂的那页点「问阿言」，
 // 只把这一页截成图连同她的问题送过来。不做实时同步，不点不花钱。
@@ -85,6 +86,8 @@ export default function PdfBookReader({ book, cfg, onBack, onClose }) {
     wrapRef.current?.scrollTo?.({ top: 0 })
   }
 
+  const volumeKeys = useVolumePaging(!!pdf && !chatOpen, turn)
+
   // 送给我的那张图：另画一份，宽 1100 像素左右，够看清小字又不太大
   async function pageImage() {
     const p = await pdf.getPage(page)
@@ -141,6 +144,11 @@ export default function PdfBookReader({ book, cfg, onBack, onClose }) {
           <button className="coread-back" onClick={onBack}>‹ 书架</button>
           <span className="coread-reader-title">{book.title}</span>
           <div className="bookread-header-actions">
+            {volumeKeys.supported && (
+              <button className="bookread-mode-toggle" onClick={volumeKeys.toggle} aria-pressed={volumeKeys.on} title="音量减下一页，音量加上一页" style={volumeKeys.on ? undefined : { opacity: 0.45 }}>
+                音量键
+              </button>
+            )}
             {pdf && <button className="bookread-mode-toggle" onClick={() => setZoom((z) => (z === 1 ? 1.6 : z === 1.6 ? 2.2 : 1))} title="放大">{zoom === 1 ? '放大' : `${zoom}×`}</button>}
             <button className="roost-modal-close" onClick={onClose}>✕</button>
           </div>

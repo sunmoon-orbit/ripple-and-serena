@@ -48,6 +48,9 @@ class MainActivity : AppCompatActivity() {
     private var pageReady = false
     private val pendingJs = mutableListOf<String>()
 
+    // 音量键翻页：页面开着书时由 WebBridge 置真。JS 桥在别的线程上写，所以要 @Volatile
+    @Volatile var volumePaging = false
+
     companion object {
         private const val FILE_CHOOSER_CODE = 1001
         private const val NOTIFICATION_PERM_CODE = 1002
@@ -95,6 +98,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            // 页面重新加载时书已经不在了，来不及还的键在这里收回来，不然音量键会一直没反应
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                volumePaging = false
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 splash.animate().alpha(0f).setDuration(400).withEndAction {
@@ -658,6 +667,23 @@ class MainActivity : AppCompatActivity() {
             )
             fileCallback = null
         }
+    }
+
+    // 音量键在系统调音量之前截下来交给书页。通话、来电响铃时不截，照旧调音量。
+    // 按住不放只翻一页；抬起那一下也要吞掉，不然系统会补一声音量提示。
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val direction = when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> -1
+            else -> 0
+        }
+        if (direction == 0 || !volumePaging) return super.dispatchKeyEvent(event)
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        if (audio.mode != android.media.AudioManager.MODE_NORMAL) return super.dispatchKeyEvent(event)
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            webView.evaluateJavascript("window.__yanjiVolumeKey && window.__yanjiVolumeKey($direction)", null)
+        }
+        return true
     }
 
     @Suppress("DEPRECATION")
