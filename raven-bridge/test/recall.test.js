@@ -2,11 +2,14 @@ const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('fs')
 const path = require('path')
+const DIR = fs.mkdtempSync(path.join(require('os').tmpdir(), 'recall-'))
+process.env.RECALL_DIR = DIR
 const recall = require('../recall')
+test.after(() => fs.rmSync(DIR, { recursive: true, force: true }))
 
 const old = new Date(Date.now() - 30 * 86400e3).toISOString()
 const row = (id, sim, extra = {}) => ({ id, type: 'memory', _sim: sim, content: '内容' + id, created_at: old, ...extra })
-function reset() { try { fs.unlinkSync(path.join(__dirname, '..', 'recall-state.json')) } catch {} }
+function reset() { for (const f of ['recall-state.json', 'recall-log.jsonl']) fs.rmSync(path.join(DIR, f), { force: true }) }
 
 test('短句和贴图不翻', async () => {
   reset()

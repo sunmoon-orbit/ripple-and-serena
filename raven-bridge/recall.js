@@ -15,8 +15,9 @@
 const fs = require('fs')
 const path = require('path')
 
-const STATE_FILE = path.join(__dirname, 'recall-state.json')
-const LOG_FILE = path.join(__dirname, 'recall-log.jsonl')
+const DATA_DIR = process.env.RECALL_DIR || __dirname   // 测试换目录，别写进真的日志、别删真的冷却记录
+const STATE_FILE = path.join(DATA_DIR, 'recall-state.json')
+const LOG_FILE = path.join(DATA_DIR, 'recall-log.jsonl')
 
 const MIN_SIM = 0.46              // 1029 拿几句话试的：真相关的 0.48–0.52，沾边的 0.32–0.44（第一条真浮的「手机没电定闹钟」0.436 是不相关的，从 0.43 抬上来）
 const COOLDOWN_MS = 6 * 3600e3
