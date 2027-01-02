@@ -33,6 +33,13 @@ function clean(text) {
 //（「鸦鸦先生」这种单独成词的）也算。
 // 旧话里中文太少的（我的英文思考过程）不算。
 const MIN_STREAK = 3
+
+// 0102 她说「比如说出去玩」，翻出一段外卡付款：这种以连接词开头、后面没剩几个实在字的，少见只是碰巧，不算。
+// 拿她打过分的 19 条和全部 668 条历史命中回放过：挡 32 条，标「翻错」的挡掉「因为我中间」「因为没找到」，标「有用」的一条没挡。
+// 「因为在楼梯摔了」这种后面有实在内容的照样过
+const GLUE = /^(?:就?(?:因为|所以|比如说?|或者说?|如果说?|然后|但是|而且|还有|就是|就基本上?|基本上?|后如果|后来)|月份还是)+/
+const THIN = /那会儿?|时候?|直接|进去|出去|出来|进来|的话|没有|不是|还是|已经|可以|觉得|感觉|[的了吗呢吧啊呀哦嗯我你他她它这那是在有就也都还和跟吧没不很会要能想说上下中间小点找做]/g
+export const isGlue = w => GLUE.test(w) && w.replace(GLUE, '').replace(THIN, '').length < 2
 function windows(text) {
   const runs = clean(text).match(/[一-鿿]{4,}/g) || []
   const out = []
@@ -86,6 +93,7 @@ export async function archiveEcho(text, get, now = Date.now()) {
   const st = loadState()
   let pick = null
   const offer = (w, cand, n) => {
+    if (isGlue(w)) return
     const m = cand.find(m => !st.shown[m.id])
     if (!m) return
     // 越稀有越好；一样稀有挑更长的，再挑更早的
