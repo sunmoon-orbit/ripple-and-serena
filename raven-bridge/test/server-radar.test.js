@@ -38,3 +38,9 @@ test('rss items expose CDATA body', () => {
   assert.equal(item.title, 'RackNerd BF')
   assert.equal(parsePlans(item.body, {}).length, 4)
 })
+
+test('giveaway prize specs are not glued to the next plan price (2027-01-01 false alarm)', () => {
+  const html = '<p>5x RackNerd KVM VPS! 6 GB RAM, 6 vCPU, 100 GB SSD, First Year FREE (renews @ $89.99/Year) 5x $50 RackNerd Account Credit</p>'
+    + '<table><tr><td>1 GB</td><td>1</td><td>20 GB</td><td>$21.99 per year</td><td><a href="https://my.racknerd.com/cart.php?a=add&pid=952">ORDER NOW</a></td></tr></table>'
+  assert.equal(parsePlans(html, { name: 'LowEndBox', url: 'x' }).length, 0)
+})

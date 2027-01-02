@@ -64,6 +64,10 @@ function parseBlock(block) {
   const diskM = [...block.matchAll(/(\d+)\s*GB\s*(?:pure\s*)?(?:NVMe\s*)?(?:SSD|NVMe|RAID-?10|Storage|Disk)/gi)].pop()
   const priceM = [...block.matchAll(/\$\s*(\d+(?:\.\d{1,2})?)\s*(?:USD)?\s*\/?\s*(?:per\s*)?(?:yr|year|annually)\b/gi)].pop()
   if (!ramM || !priceM) return null
+  // 0101 误报：LowEndBox 抽奖帖里奖品写着「6 GB RAM … renews @ $89.99/Year」，后面才是 $21.99 那台 1G 的下单链接，
+  // 配置和价钱拼错了。配置和价钱中间还夹着别的价钱，就说明它俩不是同一款，不认。
+  const [from, to] = ramM.index < priceM.index ? [ramM.index, priceM.index] : [priceM.index + priceM[0].length, ramM.index]
+  if (/\$\s*\d/.test(block.slice(from, to))) return null
   const cpuM = [...block.matchAll(/(\d+)\s*x?\s*vCPU/gi)].pop()
   const ram = parseFloat(ramM[1])
   const disk = diskM ? parseInt(diskM[1], 10) : null
@@ -112,7 +116,9 @@ async function collect() {
       }
     } catch (e) { errors.push(`${src.name} ${e.message}`) }
   }
-  return { found, errors }
+  // 同一个 pid 官网特价页写过配置的，以官网为准，帖子里抄来的不算
+  const official = new Set(found.filter(p => p.source.name === 'RackNerd 特价页').map(p => p.pid))
+  return { found: found.filter(p => p.source.name === 'RackNerd 特价页' || !official.has(p.pid)), errors }
 }
 
 function loadState() { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')) } catch { return { seen: {} } } }
